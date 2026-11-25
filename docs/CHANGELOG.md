@@ -11,6 +11,13 @@
 - MT5 connection: failed syncs refresh the account status; the admin view loads reactively; link/sync/unlink are guarded against double runs.
 - Vitest is now real (`npx vitest run`); `npx nuxi typecheck` is clean for app code.
 
+### Added (Spec 003)
+- `features/strategies` and `/strategies` page + sidebar navigation item:
+  - Curated strategy catalog (`ema_atr_trend`, `rsi_mean_reversion`) & versioned user strategies (`/api/v1/strategies` -> `8006`).
+  - Causal backtest runner (`/api/v1/backtester` -> `8007`) with CSV OHLCV import, Plotly equity curve, risk metrics KPI cards (`AppMetricCard`), `Decimal` reconciliation status, and intra-bar ambiguous collision warnings.
+  - Paper & Live deployment panel (`/api/v1/execution` -> `8008` + delta WS quotes): promotion gate progress, `MandateConfirmModal` requiring typed `"promote-live"` authorization, `BrokerCapabilities` badge, `dataQuality.isStale` / `BookMismatch` warnings, and SHA-256 audit ledger verification.
+  - `GlobalKillSwitchControl` mounted in `AppHeader` `#actions` slot via `layouts/default.vue` with confirmation modal before calling `haltAll()`.
+
 ### Added
 - MT5 EA bridge UI (spec 002) on `/mt5` for every signed-in user: generate ingest tokens (plaintext shown once in a copy modal, never stored), revoke them, download the EA ("EA not available yet" until it is published), setup steps incl. the MT5 Allow WebRequest whitelist URL, and bridge accounts with connected / last seen / last deal. The legacy admin-only terminal link stays in its own section.
 - Dev proxy `/api/v1/mt5-bridge` → `NUXT_BRIDGE_URL` (default `http://localhost:8005`); `useApiClient().getBlob` for authenticated downloads.

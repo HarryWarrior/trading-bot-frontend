@@ -1,6 +1,6 @@
 # 003 — Strategies, backtests, paper/live UI (frontend design)
 
-- **Status:** approved
+- **Status:** done
 - **Date:** 2026-11-23 (updated and approved 2026-11-25)
 - **Backend (source of truth):** `Trading-bot-backend/specs/003-strategy-backtest-live/design.md`
 

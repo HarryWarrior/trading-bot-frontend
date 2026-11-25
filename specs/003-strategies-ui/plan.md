@@ -89,9 +89,9 @@
 **Files:**
 - Modify: `docs/features-catalog.md`, `docs/architecture.md`, `docs/CHANGELOG.md`, `specs/README.md`, `specs/003-strategies-ui/design.md`
 
-- [ ] **Step 1:** Update `docs/features-catalog.md`, `docs/architecture.md`, `docs/CHANGELOG.md`, `specs/README.md`, and `specs/003-strategies-ui/design.md`.
-- [ ] **Step 2:** Run `npx vitest run`, `npx nuxi typecheck`, and `npm run build` → PASS.
-- [ ] **Step 3:** Commit `docs(strategies): update catalog, changelog, and spec 003 status`.
+- [x] **Step 1:** Update `docs/features-catalog.md`, `docs/architecture.md`, `docs/CHANGELOG.md`, `specs/README.md`, and `specs/003-strategies-ui/design.md`.
+- [x] **Step 2:** Run `npx vitest run`, `npx nuxi typecheck`, and `npm run build` → PASS.
+- [x] **Step 3:** Commit `docs(strategies): update catalog, changelog, and spec 003 status`.
 
 ## Rulings
 

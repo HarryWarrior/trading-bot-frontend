@@ -15,7 +15,7 @@ flowchart LR
   client --> gw[Backend gateway /api/v1/&lt;service&gt;]
 ```
 
-Features: `auth`, `journal`, `analytics`, `mt5-connection`, `market` (active); `strategies`, `ai-journal` (planned).
+Features: `auth`, `journal`, `analytics`, `mt5-connection`, `market`, `strategies` (active); `ai-journal` (planned).
 See [features-catalog.md](features-catalog.md).
 
 ## Current state
@@ -27,6 +27,7 @@ See [features-catalog.md](features-catalog.md).
 | `features/analytics` | Dashboard: KPIs, equity curve, calendar heatmap, symbols, hours, recent trades, trade chart and comparison |
 | `features/mt5-connection` | EA bridge for all users (`api/bridge.ts` → `mt5-bridge`): ingest tokens, EA download, setup guide, bridge accounts; legacy admin-only link/sync/unlink of the open MT5 terminal (`api/mt5Api.ts` → `mt5`) |
 | `features/market` | Real candles for charts; "No market data" when the terminal is unavailable |
+| `features/strategies` | Strategy catalog/versioning (`8006`), pessimistic backtest runner & Plotly equity (`8007`), Paper -> Promotion Gate -> Live workspace, Mandate confirmation modal, SHA-256 audit viewer, and global `HALT` control (`8008`) |
 | `pages/*.vue` | Thin route components composing features |
 | `middleware/auth.global.ts` | Every page except login/register/verify-email/forgot/reset-password requires a session |
 | `stores/i18n.ts`, `composables/useI18n.ts` | English/Spanish translations |
@@ -55,3 +56,4 @@ See [features-catalog.md](features-catalog.md).
 | `NUXT_PUBLIC_API_VERSION` | `v1` |
 | `NUXT_AUTH_URL` / `NUXT_JOURNAL_URL` / `NUXT_ANALYTICS_URL` / `NUXT_MT5_URL` | dev proxy targets, default `http://localhost:8001` / `8002` / `8003` / `8004` |
 | `NUXT_BRIDGE_URL` | dev proxy target of `mt5-bridge` (`/api/v1/mt5-bridge`), default `http://localhost:8005` |
+| `NUXT_STRATEGIES_URL` / `NUXT_BACKTESTER_URL` / `NUXT_EXECUTION_URL` | dev proxy targets of `strategies` (`8006`), `backtester` (`8007`), and `execution` (`8008`) |
