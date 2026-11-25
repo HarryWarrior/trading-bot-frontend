@@ -38,12 +38,12 @@
   - CamelCase view types (`StrategyTemplate`, `UserStrategy`, `StrategyVersion`, `BacktestRun`, `BacktestTrade`, `Deployment`, `Mandate`, `BrokerCapabilities`, `DataQuality`, `ExecutionEvent`, `KillSwitchStatus`)
   - `strategiesApi`, `backtesterApi`, `executionApi`
 
-- [ ] **Step 1:** Copy `features/_template` to `features/strategies`, update `nuxt.config.ts` devProxy.
-- [ ] **Step 2:** Write failing `tests/unit/strategies/strategiesApis.spec.ts` asserting snake_case → camelCase mapping for catalog/strategies, backtest runs/trades (incl. `ambiguousBarsCount`), deployments/Mandate/events, kill switch, and CSV candle upload `FormData`.
-- [ ] **Step 3:** Run `npx vitest run tests/unit/strategies/strategiesApis.spec.ts` → FAIL.
-- [ ] **Step 4:** Implement `types/index.ts`, `api/{strategiesApi,backtesterApi,executionApi}.ts`, and i18n `messages.ts` (`en`/`es` wired in `stores/i18n.ts`).
-- [ ] **Step 5:** Run `npx vitest run tests/unit/strategies/strategiesApis.spec.ts` → PASS.
-- [ ] **Step 6:** Commit `feat(strategies): api clients, view types, i18n, and dev proxy`.
+- [x] **Step 1:** Copy `features/_template` to `features/strategies`, update `nuxt.config.ts` devProxy.
+- [x] **Step 2:** Write failing `tests/unit/strategies/strategiesApis.spec.ts` asserting snake_case → camelCase mapping for catalog/strategies, backtest runs/trades (incl. `ambiguousBarsCount`), deployments/Mandate/events, kill switch, and CSV candle upload `FormData`.
+- [x] **Step 3:** Run `npx vitest run tests/unit/strategies/strategiesApis.spec.ts` → FAIL.
+- [x] **Step 4:** Implement `types/index.ts`, `api/{strategiesApi,backtesterApi,executionApi}.ts`, and i18n `messages.ts` (`en`/`es` wired in `stores/i18n.ts`).
+- [x] **Step 5:** Run `npx vitest run tests/unit/strategies/strategiesApis.spec.ts` → PASS.
+- [x] **Step 6:** Commit `feat(strategies): api clients, view types, i18n, and dev proxy`.
 
 ---
 
