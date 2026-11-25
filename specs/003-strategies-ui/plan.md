@@ -58,11 +58,11 @@
 - Consumes: `strategiesApi`, `backtesterApi`, `executionApi`.
 - Produces: `useStrategiesStore`, `useKillSwitchStore`, `useStrategies`, `useKillSwitch`, `useQuoteStream`.
 
-- [ ] **Step 1:** Write failing `strategiesStore.spec.ts` and `killSwitchStore.spec.ts` verifying loading/error state via `ApiError.code`, 300ms search debounce helper, promotion gate & Mandate submission, `haltAll` / `resumeAll` state updates, and `resetUserStores()` cleanup.
-- [ ] **Step 2:** Run `npx vitest run tests/unit/strategies/` → FAIL.
-- [ ] **Step 3:** Implement stores and composables, exporting public surface via `features/strategies/index.ts`.
-- [ ] **Step 4:** Run `npx vitest run tests/unit/strategies/` → PASS.
-- [ ] **Step 5:** Commit `feat(strategies): Pinia stores, quote stream, and composables`.
+- [x] **Step 1:** Write failing `strategiesStore.spec.ts` and `killSwitchStore.spec.ts` verifying loading/error state via `ApiError.code`, 300ms search debounce helper, promotion gate & Mandate submission, `haltAll` / `resumeAll` state updates, and `resetUserStores()` cleanup.
+- [x] **Step 2:** Run `npx vitest run tests/unit/strategies/` → FAIL.
+- [x] **Step 3:** Implement stores and composables, exporting public surface via `features/strategies/index.ts`.
+- [x] **Step 4:** Run `npx vitest run tests/unit/strategies/` → PASS.
+- [x] **Step 5:** Commit `feat(strategies): Pinia stores, quote stream, and composables`.
 
 ---
 
