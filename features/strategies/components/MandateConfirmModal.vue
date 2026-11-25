@@ -55,7 +55,7 @@
     </div>
 
     <template #footer>
-      <AppButton variant="ghost" @click="$emit('close')">
+      <AppButton variant="subtle" @click="$emit('close')">
         {{ t('actions.cancel') }}
       </AppButton>
       <AppButton

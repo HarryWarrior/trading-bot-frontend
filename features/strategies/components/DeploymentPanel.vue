@@ -84,7 +84,7 @@
           <AppButton size="sm" variant="secondary" :loading="runningAction" @click="$emit('start-paper', dep.id)">
             {{ t('strategies.execution.start_paper') }}
           </AppButton>
-          <AppButton size="sm" variant="ghost" :loading="runningAction" @click="$emit('pause', dep.id)">
+          <AppButton size="sm" variant="subtle" :loading="runningAction" @click="$emit('pause', dep.id)">
             {{ t('strategies.execution.pause') }}
           </AppButton>
           <AppButton size="sm" variant="primary" :loading="runningAction" @click="$emit('step', dep.id)">
@@ -102,7 +102,7 @@
           >
             {{ t('strategies.execution.promote_live') }}
           </AppButton>
-          <AppButton size="sm" variant="ghost" @click="$emit('load-events', dep.id)">
+          <AppButton size="sm" variant="subtle" @click="$emit('load-events', dep.id)">
             {{ t('strategies.execution.ledger_title') }}
           </AppButton>
         </div>

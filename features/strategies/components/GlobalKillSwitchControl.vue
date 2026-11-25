@@ -35,7 +35,7 @@
         placeholder="Manual emergency HALT"
       />
       <template #footer>
-        <AppButton variant="ghost" @click="confirmOpen = false">
+        <AppButton variant="subtle" @click="confirmOpen = false">
           {{ t('actions.cancel') }}
         </AppButton>
         <AppButton variant="danger" :loading="busy" @click="handleHalt">
