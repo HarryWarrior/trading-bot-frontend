@@ -76,11 +76,11 @@
 **Interfaces:**
 - Consumes: `useStrategies`, `useKillSwitch`, `useQuoteStream`, `App*` primitives, `plotly.js-dist-min`.
 
-- [ ] **Step 1:** Write failing `strategiesUi.spec.ts` verifying: live promotion requires Mandate confirmation modal (`MandateConfirmModal`), ambiguous intra-bar count renders warning badge, `dataQuality.isStale` and `BookMismatch` banners appear when active, `GlobalKillSwitchControl` requires confirmation before triggering `haltAll()`.
-- [ ] **Step 2:** Run `npx vitest run tests/unit/strategies/strategiesUi.spec.ts` → FAIL.
-- [ ] **Step 3:** Implement components (`AppMetricCard`, `AppTooltip`, `AppBadge`, `AppModal`, `AppButton`, `AppInput`, `AppEmptyState`, `AppSkeleton`), `/strategies` page, `AppSidebar` nav item, and `#actions` slot in `AppHeader` mounted from `layouts/default.vue`.
-- [ ] **Step 4:** Run `npx vitest run` (including `component-registration.spec.ts` and `no-random-data.spec.ts`) → PASS.
-- [ ] **Step 5:** Commit `feat(strategies): strategies page, Mandate modal, and global HALT control`.
+- [x] **Step 1:** Write failing `strategiesUi.spec.ts` verifying: live promotion requires Mandate confirmation modal (`MandateConfirmModal`), ambiguous intra-bar count renders warning badge, `dataQuality.isStale` and `BookMismatch` banners appear when active, `GlobalKillSwitchControl` requires confirmation before triggering `haltAll()`.
+- [x] **Step 2:** Run `npx vitest run tests/unit/strategies/strategiesUi.spec.ts` → FAIL.
+- [x] **Step 3:** Implement components (`AppMetricCard`, `AppTooltip`, `AppBadge`, `AppModal`, `AppButton`, `AppInput`, `AppEmptyState`, `AppSkeleton`), `/strategies` page, `AppSidebar` nav item, and `#actions` slot in `AppHeader` mounted from `layouts/default.vue`.
+- [x] **Step 4:** Run `npx vitest run` (including `component-registration.spec.ts` and `no-random-data.spec.ts`) → PASS.
+- [x] **Step 5:** Commit `feat(strategies): strategies page, Mandate modal, and global HALT control`.
 
 ---
 

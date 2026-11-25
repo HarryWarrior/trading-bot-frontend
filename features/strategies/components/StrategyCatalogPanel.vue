@@ -1,0 +1,137 @@
+<template>
+  <div class="space-y-6">
+    <div class="dub-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            {{ t('strategies.catalog.title') }}
+          </h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">
+            {{ t('strategies.catalog.causality_note') }}
+          </p>
+        </div>
+        <AppBadge variant="info" size="xs">{{ catalog.length }} templates</AppBadge>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          v-for="tpl in catalog"
+          :key="tpl.key"
+          type="button"
+          :class="[
+            'p-4 rounded-xl border text-left transition-all cursor-pointer',
+            selectedTemplateKey === tpl.key
+              ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-900/70'
+              : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700',
+          ]"
+          @click="selectTemplate(tpl)"
+        >
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ tpl.name }}</span>
+            <AppBadge variant="neutral" size="xs">{{ tpl.key }}</AppBadge>
+          </div>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ tpl.description }}</p>
+        </button>
+      </div>
+
+      <form class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-zinc-100 dark:border-zinc-800" @submit.prevent="submitStrategy">
+        <AppInput
+          v-model="strategyName"
+          :label="t('strategies.catalog.name_label')"
+          placeholder="EURUSD Trend M15"
+        />
+        <AppInput
+          v-model="selectedTemplateKey"
+          :label="t('strategies.catalog.template_label')"
+          disabled
+        />
+        <div class="flex items-end">
+          <AppButton type="submit" variant="primary" :loading="runningAction" :disabled="!strategyName.trim()">
+            {{ t('strategies.catalog.create') }}
+          </AppButton>
+        </div>
+      </form>
+    </div>
+
+    <div class="dub-card p-5 space-y-4">
+      <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">User Strategies</h3>
+      <AppSkeleton v-if="loadingWorkspace" class="h-24 w-full" />
+      <AppEmptyState
+        v-else-if="strategies.length === 0"
+        :title="t('strategies.catalog.empty_title')"
+        :description="t('strategies.catalog.empty_desc')"
+      />
+      <div v-else class="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div
+          v-for="s in strategies"
+          :key="s.id"
+          class="py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+          @click="$emit('select-strategy', s.id)"
+        >
+          <div>
+            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ s.name }}</p>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ s.templateKey }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <AppBadge variant="primary" size="xs">
+              {{ t('strategies.catalog.active_version') }} v{{ s.activeVersion }}
+            </AppBadge>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useI18n } from '~/composables/useI18n'
+import type { StrategyTemplate, UserStrategy } from '../types'
+
+const props = defineProps<{
+  catalog: StrategyTemplate[]
+  strategies: UserStrategy[]
+  loadingWorkspace: boolean
+  runningAction: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'create-strategy', payload: { name: string; templateKey: string; params: Record<string, number> }): void
+  (e: 'select-strategy', strategyId: string): void
+}>()
+
+const { t } = useI18n()
+const selectedTemplateKey = ref('ema_atr_trend')
+const strategyName = ref('')
+const paramValues = ref<Record<string, number>>({})
+
+const selectTemplate = (tpl: StrategyTemplate) => {
+  selectedTemplateKey.value = tpl.key
+  paramValues.value = { ...tpl.defaultParams }
+}
+
+watch(
+  () => props.catalog,
+  (list) => {
+    if (list.length > 0 && !selectedTemplateKey.value) {
+      selectTemplate(list[0])
+    } else {
+      const match = list.find((c) => c.key === selectedTemplateKey.value)
+      if (match && Object.keys(paramValues.value).length === 0) {
+        paramValues.value = { ...match.defaultParams }
+      }
+    }
+  },
+  { immediate: true },
+)
+
+const submitStrategy = () => {
+  if (!strategyName.value.trim()) return
+  emit('create-strategy', {
+    name: strategyName.value.trim(),
+    templateKey: selectedTemplateKey.value,
+    params: { ...paramValues.value },
+  })
+  strategyName.value = ''
+}
+</script>

@@ -7,7 +7,11 @@
         :user-role="roleLabel"
         :user-initials="initials"
         @sign-out="handleSignOut"
-      />
+      >
+        <template #actions>
+          <GlobalKillSwitchControl />
+        </template>
+      </AppHeader>
       <div class="flex flex-1">
         <AppSidebar />
         <main class="flex-1 min-w-0">

@@ -55,6 +55,7 @@ const navItems = [
   { labelKey: 'nav.trades', path: '/trades', icon: '📓' },
   { labelKey: 'nav.upload', path: '/upload', icon: '📤' },
   { labelKey: 'nav.mt5', path: '/mt5', icon: '🔌' },
+  { labelKey: 'nav.strategies', path: '/strategies', icon: '🤖' },
 ]
 
 const isActive = (path: string) => {

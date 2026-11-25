@@ -56,8 +56,10 @@
       </button>
     </div>
 
-    <!-- Right: Theme, Language & User Avatar -->
+    <!-- Right: Feature Actions, Theme, Language & User Avatar -->
     <div class="flex items-center gap-2">
+      <slot name="actions" />
+
       <!-- Theme Toggle Button -->
       <AppThemeToggle />
 
