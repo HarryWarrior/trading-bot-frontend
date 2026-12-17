@@ -10,12 +10,17 @@
           </NuxtLink>
         </template>
       </AppInput>
-      <p v-if="errorCode" class="text-xs text-red-500 font-medium" role="alert">
-        {{ t(authErrorKey(errorCode)) }}
-        <NuxtLink v-if="errorCode === 'EMAIL_NOT_VERIFIED'" :to="verifyLink" class="underline">
+      <AppErrorBanner
+        v-if="errorCode"
+        :message="t(authErrorKey(errorCode))"
+        :code="errorCode"
+        :status="errorStatus"
+        :request-id="errorRequestId"
+      >
+        <NuxtLink v-if="errorCode === 'EMAIL_NOT_VERIFIED'" :to="verifyLink" class="underline font-medium">
           {{ t('auth.login.verify_link') }}
         </NuxtLink>
-      </p>
+      </AppErrorBanner>
       <AppButton type="submit" block :loading="loading">{{ t('auth.sign_in') }}</AppButton>
     </form>
     <template #footer>
@@ -41,6 +46,8 @@ const email = ref(typeof route.query.email === 'string' ? route.query.email : ''
 const password = ref('')
 const loading = ref(false)
 const errorCode = ref<string | null>(null)
+const errorStatus = ref<number | null>(null)
+const errorRequestId = ref<string | null>(null)
 const fieldErrors = reactive({ email: '', password: '' })
 
 const notice = computed(() => {
@@ -52,6 +59,8 @@ const verifyLink = computed(() => `/verify-email?email=${encodeURIComponent(emai
 
 const submit = async () => {
   errorCode.value = null
+  errorStatus.value = null
+  errorRequestId.value = null
   fieldErrors.email = isEmailLike(email.value) ? '' : t('auth.validation.email')
   fieldErrors.password = password.value ? '' : t('auth.validation.password')
   if (fieldErrors.email || fieldErrors.password) return
@@ -61,6 +70,8 @@ const submit = async () => {
     await navigateTo('/journal')
   } catch {
     errorCode.value = auth.error ?? 'UNKNOWN'
+    errorStatus.value = auth.errorStatus
+    errorRequestId.value = auth.errorRequestId
   } finally {
     loading.value = false
   }

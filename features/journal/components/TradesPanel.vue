@@ -29,10 +29,15 @@
       <AppSkeleton v-for="n in 6" :key="n" height="h-10" />
     </div>
 
-    <div v-else-if="error" class="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/40 text-sm text-red-700 dark:text-red-300 flex items-center justify-between gap-3" role="alert">
-      <span>{{ t('journal.trades.load_error') }}</span>
-      <AppButton variant="secondary" size="sm" @click="load">{{ t('journal.retry') }}</AppButton>
-    </div>
+    <AppErrorBanner
+      v-else-if="error"
+      :message="t('journal.trades.load_error')"
+      :code="error"
+      :status="errorStatus"
+      :request-id="errorRequestId"
+      retryable
+      @retry="load"
+    />
 
     <AppEmptyState
       v-else-if="!trades.length"
@@ -87,6 +92,7 @@ import AppButton from '~/components/Common/AppButton.vue'
 import AppInput from '~/components/Common/AppInput.vue'
 import AppSkeleton from '~/components/Common/AppSkeleton.vue'
 import AppEmptyState from '~/components/Common/AppEmptyState.vue'
+import AppErrorBanner from '~/components/Common/AppErrorBanner.vue'
 import AppPagination from '~/components/Common/AppPagination.vue'
 import AccountSelector from './AccountSelector.vue'
 import { useJournalTrades } from '../composables/useJournal'
@@ -95,7 +101,7 @@ import type { TradeOutcome, TradeSortBy } from '../types'
 
 const { t } = useI18n()
 const {
-  trades, pagination, filters, page, pageSize, sortBy, sortDir, loading, error, loaded, hasFilters, rangeError,
+  trades, pagination, filters, page, pageSize, sortBy, sortDir, loading, error, errorStatus, errorRequestId, loaded, hasFilters, rangeError,
   load, setFilters, resetFilters, setPage, setPageSize, setSort,
 } = useJournalTrades()
 

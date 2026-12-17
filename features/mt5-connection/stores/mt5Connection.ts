@@ -4,7 +4,10 @@ import { ApiError } from '~/composables/useApiClient'
 import { mt5Api } from '../api/mt5Api'
 import type { AccountStatus, Mt5Account, SyncResult } from '../types'
 
-const codeOf = (err: unknown): string => (err instanceof ApiError ? err.code : 'UNKNOWN')
+const metaOf = (err: unknown): { code: string; status: number | null; requestId: string | null } =>
+  err instanceof ApiError
+    ? { code: err.code, status: err.status, requestId: err.requestId }
+    : { code: 'UNKNOWN', status: null, requestId: null }
 
 export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   const accounts = ref<Mt5Account[]>([])
@@ -19,6 +22,20 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   const linkedJustNow = ref<Mt5Account | null>(null)
   /** Last `ApiError.code`; the UI translates it. */
   const error = ref<string | null>(null)
+  const errorStatus = ref<number | null>(null)
+  const errorRequestId = ref<string | null>(null)
+
+  const clearErr = () => {
+    error.value = null
+    errorStatus.value = null
+    errorRequestId.value = null
+  }
+  const setErr = (err: unknown) => {
+    const meta = metaOf(err)
+    error.value = meta.code
+    errorStatus.value = meta.status
+    errorRequestId.value = meta.requestId
+  }
 
   const loadStatus = async (id: string) => {
     try {
@@ -33,12 +50,12 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
 
   const load = async () => {
     loading.value = true
-    error.value = null
+    clearErr()
     try {
       accounts.value = await mt5Api.listAccounts()
     } catch (err) {
       accounts.value = []
-      error.value = codeOf(err)
+      setErr(err)
       loading.value = false
       return
     }
@@ -49,7 +66,7 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   const link = async (): Promise<boolean> => {
     if (linking.value) return false
     linking.value = true
-    error.value = null
+    clearErr()
     linkedJustNow.value = null
     try {
       const account = await mt5Api.link()
@@ -57,7 +74,7 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
       await load()
       return true
     } catch (err) {
-      error.value = codeOf(err)
+      setErr(err)
       return false
     } finally {
       linking.value = false
@@ -67,13 +84,13 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   const sync = async (id: string): Promise<boolean> => {
     if (syncingId.value) return false
     syncingId.value = id
-    error.value = null
+    clearErr()
     try {
       syncResults.value = { ...syncResults.value, [id]: await mt5Api.sync(id) }
       await load()
       return true
     } catch (err) {
-      error.value = codeOf(err)
+      setErr(err)
       await loadStatus(id) // never keep showing "Connected" + old balance after a failed sync
       return false
     } finally {
@@ -84,14 +101,14 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   const unlink = async (id: string): Promise<boolean> => {
     if (unlinkingId.value) return false
     unlinkingId.value = id
-    error.value = null
+    clearErr()
     try {
       await mt5Api.unlink(id)
       if (linkedJustNow.value?.id === id) linkedJustNow.value = null
       await load()
       return true
     } catch (err) {
-      error.value = codeOf(err)
+      setErr(err)
       return false
     } finally {
       unlinkingId.value = null
@@ -99,7 +116,8 @@ export const useMt5ConnectionStore = defineStore('mt5Connection', () => {
   }
 
   return {
-    accounts, statuses, statusFailed, syncResults, loading, linking, syncingId, unlinkingId, linkedJustNow, error,
+    accounts, statuses, statusFailed, syncResults, loading, linking, syncingId, unlinkingId, linkedJustNow,
+    error, errorStatus, errorRequestId,
     load, link, sync, unlink,
   }
 })

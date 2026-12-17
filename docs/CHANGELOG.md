@@ -14,6 +14,15 @@
 ### Added (Specs & Research)
 - Drafted frontend specs `005`–`013`, enriched `004`, locked recommended decisions in `009`–`012`, marked `002` & `003` as `done`, and updated `docs/features-catalog.md`.
 
+### Added (Spec 009)
+- Trace ID correlation & `AppErrorBanner`:
+  - Extended `ApiError` and `useApiClient` (`composables/useApiClient.ts`) with `requestId` extracted from `X-Request-ID` response headers (case-insensitive) and `ErrorResponse.request_id` JSON fallback, including `getBlob` blob error responses and single-flight 401 refresh retries.
+  - Added feature-agnostic `components/Common/AppErrorBanner.vue` + `composables/errorBanner.ts` showing a copyable monospace Trace ID chip on `5xx`/`INTERNAL_ERROR`/`status === 0`, a collapsible `Details` toggle on `4xx`, and stacktrace/internal-URL sanitization.
+  - Wired `AppErrorBanner` into `journal`, `analytics`, `mt5-connection`, `auth`, `strategies`, and `audit`.
+- `features/audit` & `/activity` page:
+  - Added `GET /api/v1/audit/events` adapter (`auditApi.ts`), Pinia store (`useAuditStore`, `resetUserStatePlugin`-compatible), `useAuditEvents` composable, `AuditEventTable.vue` (300ms debounced search/action filters, outcome/service/date-range filters, `AppBadge`, sanitized Client/IP summary, copyable `requestId` chip, `AppSkeleton`, `AppEmptyState`, `AppErrorBanner`, `AppPagination`, manual refresh), and full EN/ES i18n parity.
+  - Added `/activity` route (`pages/activity.vue`), links in `AppHeader` user menu and `AppSidebar` footer, and `/api/v1/audit` devProxy (`NUXT_AUDIT_URL`, default `http://localhost:8010`).
+
 ### Added (Spec 003)
 - `features/strategies` and `/strategies` page + sidebar navigation item:
   - Curated strategy catalog (`ema_atr_trend`, `rsi_mean_reversion`) & versioned user strategies (`/api/v1/strategies` -> `8006`).

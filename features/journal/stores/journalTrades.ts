@@ -25,6 +25,8 @@ export const useJournalTradesStore = defineStore('journalTrades', () => {
   const loading = ref(false)
   /** `ApiError.code` of the last failed load; null when fine. */
   const error = ref<string | null>(null)
+  const errorStatus = ref<number | null>(null)
+  const errorRequestId = ref<string | null>(null)
   const loaded = ref(false)
 
   let requestId = 0
@@ -41,6 +43,8 @@ export const useJournalTradesStore = defineStore('journalTrades', () => {
     const id = ++requestId
     loading.value = true
     error.value = null
+    errorStatus.value = null
+    errorRequestId.value = null
     try {
       const data = await journalApi.listTrades({
         ...filters.value,
@@ -58,7 +62,13 @@ export const useJournalTradesStore = defineStore('journalTrades', () => {
       // Never keep stale rows next to an error.
       trades.value = []
       pagination.value = null
-      error.value = err instanceof ApiError ? err.code : 'UNKNOWN'
+      if (err instanceof ApiError) {
+        error.value = err.code
+        errorStatus.value = err.status
+        errorRequestId.value = err.requestId
+      } else {
+        error.value = 'UNKNOWN'
+      }
     } finally {
       if (id === requestId) loading.value = false
     }
@@ -96,7 +106,7 @@ export const useJournalTradesStore = defineStore('journalTrades', () => {
   }
 
   return {
-    trades, pagination, filters, page, pageSize, sortBy, sortDir, loading, error, loaded, hasFilters, rangeError,
+    trades, pagination, filters, page, pageSize, sortBy, sortDir, loading, error, errorStatus, errorRequestId, loaded, hasFilters, rangeError,
     load, setFilters, resetFilters, setPage, setPageSize, setSort,
   }
 })

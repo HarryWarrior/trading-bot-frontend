@@ -16,13 +16,15 @@
       </div>
     </header>
 
-    <div
+    <AppErrorBanner
       v-if="errorCode"
-      class="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 p-4 flex items-center justify-between text-xs text-rose-800 dark:text-rose-200"
-    >
-      <span>{{ t(strategyErrorKey(errorCode)) }} {{ errorMessage ? `(${errorMessage})` : '' }}</span>
-      <AppButton size="xs" variant="subtle" @click="clearError">{{ t('actions.close') }}</AppButton>
-    </div>
+      :message="strategyBannerMessage"
+      :code="errorCode"
+      :status="errorStatus"
+      :request-id="errorRequestId"
+      dismissible
+      @dismiss="clearError"
+    />
 
     <div class="flex flex-wrap gap-2">
       <AppButton
@@ -96,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import {
   strategyErrorKey,
@@ -128,6 +130,8 @@ const {
   candleSyncMessage,
   errorCode,
   errorMessage,
+  errorStatus,
+  errorRequestId,
   clearError,
   loadWorkspace,
   selectStrategy,
@@ -147,6 +151,12 @@ const {
 } = useStrategies()
 
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
+
+const strategyBannerMessage = computed(() => {
+  const base = t(strategyErrorKey(errorCode.value))
+  if (errorStatus.value !== null && errorStatus.value >= 500) return base
+  return errorMessage.value ? `${base} (${errorMessage.value})` : base
+})
 
 onMounted(() => {
   void loadWorkspace()

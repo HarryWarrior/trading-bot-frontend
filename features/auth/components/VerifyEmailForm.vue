@@ -6,7 +6,13 @@
     <form class="space-y-4" novalidate @submit.prevent="submit">
       <AppInput v-model="email" type="email" :label="t('auth.email')" autocomplete="email" required :error="fieldErrors.email" />
       <AppInput v-model="code" :label="t('auth.verify.code')" autocomplete="one-time-code" required :error="fieldErrors.code" />
-      <p v-if="errorCode" class="text-xs text-red-500 font-medium" role="alert">{{ t(authErrorKey(errorCode)) }}</p>
+      <AppErrorBanner
+        v-if="errorCode"
+        :message="t(authErrorKey(errorCode))"
+        :code="errorCode"
+        :status="errorStatus"
+        :request-id="errorRequestId"
+      />
       <p v-if="resent" class="text-xs text-emerald-600 dark:text-emerald-400 font-medium" role="status">{{ t('auth.verify.resent') }}</p>
       <AppButton type="submit" block :loading="loading">{{ t('auth.verify.submit') }}</AppButton>
       <AppButton variant="subtle" block :disabled="loading" @click="resend">{{ t('auth.verify.resend') }}</AppButton>
@@ -33,12 +39,26 @@ const code = ref('')
 const loading = ref(false)
 const resent = ref(false)
 const errorCode = ref<string | null>(null)
+const errorStatus = ref<number | null>(null)
+const errorRequestId = ref<string | null>(null)
 const fieldErrors = reactive({ email: '', code: '' })
 
-const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : 'UNKNOWN')
+const setErr = (err: unknown) => {
+  if (err instanceof ApiError) {
+    errorCode.value = err.code
+    errorStatus.value = err.status
+    errorRequestId.value = err.requestId
+  } else {
+    errorCode.value = 'UNKNOWN'
+    errorStatus.value = null
+    errorRequestId.value = null
+  }
+}
 
 const submit = async () => {
   errorCode.value = null
+  errorStatus.value = null
+  errorRequestId.value = null
   resent.value = false
   fieldErrors.email = isEmailLike(email.value) ? '' : t('auth.validation.email')
   fieldErrors.code = code.value.trim() ? '' : t('auth.validation.code')
@@ -48,7 +68,7 @@ const submit = async () => {
     await authApi.verifyEmail(email.value.trim(), code.value.trim())
     await navigateTo(`/login?verified=1&email=${encodeURIComponent(email.value.trim())}`)
   } catch (err) {
-    errorCode.value = codeOf(err)
+    setErr(err)
   } finally {
     loading.value = false
   }
@@ -56,6 +76,8 @@ const submit = async () => {
 
 const resend = async () => {
   errorCode.value = null
+  errorStatus.value = null
+  errorRequestId.value = null
   resent.value = false
   fieldErrors.email = isEmailLike(email.value) ? '' : t('auth.validation.email')
   if (fieldErrors.email) return
@@ -64,7 +86,7 @@ const resend = async () => {
     await authApi.resendVerification(email.value.trim())
     resent.value = true
   } catch (err) {
-    errorCode.value = codeOf(err)
+    setErr(err)
   } finally {
     loading.value = false
   }

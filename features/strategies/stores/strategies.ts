@@ -32,10 +32,12 @@ const isActiveRunStatus = (status: string): boolean => ACTIVE_RUN_STATUSES.has(s
 export const isPromotionEligible = (dep: Deployment): boolean =>
   dep.paperTradesCount >= dep.minPaperTrades && !dep.hasUnresolvedMismatch
 
-const toError = (err: unknown): { code: string; message: string } => {
-  if (err instanceof ApiError) return { code: err.code, message: err.message }
-  if (err instanceof Error) return { code: 'UNKNOWN_ERROR', message: err.message }
-  return { code: 'UNKNOWN_ERROR', message: 'Request failed' }
+const toError = (err: unknown): { code: string; message: string; status: number | null; requestId: string | null } => {
+  if (err instanceof ApiError) {
+    return { code: err.code, message: err.message, status: err.status, requestId: err.requestId }
+  }
+  if (err instanceof Error) return { code: 'UNKNOWN_ERROR', message: err.message, status: null, requestId: null }
+  return { code: 'UNKNOWN_ERROR', message: 'Request failed', status: null, requestId: null }
 }
 
 export const useStrategiesStore = defineStore('strategies', () => {
@@ -59,6 +61,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const candleSyncMessage = ref<string | null>(null)
   const errorCode = ref<string | null>(null)
   const errorMessage = ref<string | null>(null)
+  const errorStatus = ref<number | null>(null)
+  const errorRequestId = ref<string | null>(null)
 
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let activePollRunId: string | null = null
@@ -70,6 +74,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const clearError = () => {
     errorCode.value = null
     errorMessage.value = null
+    errorStatus.value = null
+    errorRequestId.value = null
   }
 
   const stopCandleSyncPolling = () => {
@@ -105,6 +111,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     const parsed = toError(err)
     errorCode.value = parsed.code
     errorMessage.value = parsed.message
+    errorStatus.value = parsed.status
+    errorRequestId.value = parsed.requestId
   }
 
   const loadWorkspace = async () => {
@@ -598,6 +606,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     candleSyncMessage,
     errorCode,
     errorMessage,
+    errorStatus,
+    errorRequestId,
     clearError,
     loadWorkspace,
     selectStrategy,

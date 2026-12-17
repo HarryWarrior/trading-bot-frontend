@@ -198,4 +198,135 @@ describe('useApiClient', () => {
     fetchMock.mockRejectedValue({ status: 500, data: new Blob(['<html>']) })
     await expect(useApiClient().getBlob('/f')).rejects.toMatchObject({ code: 'HTTP_500' })
   })
+
+  it('captures X-Request-ID from response headers (case-insensitive) and defaults to null', async () => {
+    fetchMock.mockRejectedValueOnce({
+      status: 500,
+      data: { success: false, error: { code: 'INTERNAL_ERROR', message: 'boom' } },
+    })
+    const noIdErr = (await useApiClient().get('/x').catch((e) => e)) as ApiError
+    expect(noIdErr).toBeInstanceOf(ApiError)
+    expect(noIdErr.requestId).toBeNull()
+
+    fetchMock.mockRejectedValueOnce({
+      status: 500,
+      response: { headers: new Headers({ 'X-Request-ID': 'trace-hdr-001' }) },
+      data: {
+        success: false,
+        error: { code: 'INTERNAL_ERROR', message: 'boom' },
+        request_id: 'trace-body-fallback',
+      },
+    })
+    const hdrErr = (await useApiClient().get('/x').catch((e) => e)) as ApiError
+    expect(hdrErr).toBeInstanceOf(ApiError)
+    expect(hdrErr.requestId).toBe('trace-hdr-001')
+
+    fetchMock.mockRejectedValueOnce({
+      status: 502,
+      response: { headers: { 'x-request-id': 'trace-plain-hdr' } },
+    })
+    const plainHdrErr = await useApiClient().get('/x').catch((e) => e)
+    expect(plainHdrErr).toMatchObject({ code: 'HTTP_502', status: 502, requestId: 'trace-plain-hdr' })
+  })
+
+  it('falls back to ErrorResponse.request_id when X-Request-ID header is missing', async () => {
+    fetchMock.mockRejectedValue({
+      status: 422,
+      data: {
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'bad field', details: [] },
+        request_id: 'trace-json-002',
+      },
+    })
+    const err = await useApiClient().post('/x', {}).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ code: 'VALIDATION_ERROR', status: 422, requestId: 'trace-json-002' })
+  })
+
+  it('captures requestId on getBlob errors from header and JSON blob body', async () => {
+    const bodyWithId = JSON.stringify({
+      success: false,
+      error: { code: 'INTERNAL_ERROR', message: 'export failed' },
+      request_id: 'blob-json-id',
+    })
+    fetchMock.mockRejectedValueOnce({
+      status: 500,
+      data: new Blob([bodyWithId]),
+    })
+    const errFromBody = await useApiClient().getBlob('/f').catch((e) => e)
+    expect(errFromBody).toMatchObject({ code: 'INTERNAL_ERROR', status: 500, requestId: 'blob-json-id' })
+
+    fetchMock.mockRejectedValueOnce({
+      status: 500,
+      response: { headers: new Headers({ 'X-Request-ID': 'blob-hdr-id' }) },
+      data: new Blob(['<html>bad gateway</html>']),
+    })
+    const errFromHeader = await useApiClient().getBlob('/f').catch((e) => e)
+    expect(errFromHeader).toMatchObject({ code: 'HTTP_500', status: 500, requestId: 'blob-hdr-id' })
+  })
+
+  it('preserves requestId across single-flight 401 refresh retries', async () => {
+    let token = 'old'
+    const refresh = vi.fn(async () => { token = 'new'; return 'ok' as const })
+    setAuthHooks({ getAccessToken: () => token, refresh, onSessionExpired: vi.fn() })
+
+    fetchMock
+      .mockRejectedValueOnce({
+        status: 401,
+        response: { headers: new Headers({ 'X-Request-ID': 'req-401-initial' }) },
+        data: { success: false, error: { code: 'UNAUTHENTICATED', message: 'expired' } },
+      })
+      .mockRejectedValueOnce({
+        status: 500,
+        response: { headers: new Headers({ 'X-Request-ID': 'req-500-retry' }) },
+        data: { success: false, error: { code: 'INTERNAL_ERROR', message: 'server error' } },
+      })
+
+    const retryErr = await useApiClient().get('/x').catch((e) => e)
+    expect(retryErr).toMatchObject({ code: 'INTERNAL_ERROR', status: 500, requestId: 'req-500-retry' })
+
+    // When refresh fails as expired, the original 401 requestId is preserved
+    const onSessionExpired = vi.fn()
+    setAuthHooks({
+      getAccessToken: () => 'old',
+      refresh: vi.fn(async () => 'expired' as const),
+      onSessionExpired,
+    })
+    fetchMock.mockRejectedValueOnce({
+      status: 401,
+      data: {
+        success: false,
+        error: { code: 'UNAUTHENTICATED', message: 'expired' },
+        request_id: 'req-401-expired',
+      },
+    })
+    const expiredErr = await useApiClient().get('/x').catch((e) => e)
+    expect(expiredErr).toMatchObject({ code: 'UNAUTHENTICATED', status: 401, requestId: 'req-401-expired' })
+    expect(onSessionExpired).toHaveBeenCalledTimes(1)
+
+    // When retry rejects without a header/body trace ID, it falls back to the failing 401's requestId
+    token = 'old'
+    setAuthHooks({ getAccessToken: () => token, refresh, onSessionExpired: vi.fn() })
+    fetchMock
+      .mockRejectedValueOnce({
+        status: 401,
+        response: { headers: new Headers({ 'X-Request-ID': 'req-401-fallback' }) },
+        data: { success: false, error: { code: 'UNAUTHENTICATED', message: 'expired' } },
+      })
+      .mockRejectedValueOnce({
+        status: 503,
+        data: { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'down' } },
+      })
+    const fallbackErr = await useApiClient().get('/x').catch((e) => e)
+    expect(fallbackErr).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, requestId: 'req-401-fallback' })
+  })
+
+  it('captures X-Request-ID via onResponseError hook when error lacks response', async () => {
+    fetchMock.mockImplementationOnce(async (_path: string, opts: { onResponseError?: (ctx: unknown) => void }) => {
+      opts.onResponseError?.({ response: { headers: new Headers({ 'X-Request-ID': 'hook-trace-99' }) } })
+      throw { status: 500, data: { success: false, error: { code: 'INTERNAL_ERROR', message: 'boom' } } }
+    })
+    const err = await useApiClient().get('/x').catch((e) => e)
+    expect(err).toMatchObject({ code: 'INTERNAL_ERROR', status: 500, requestId: 'hook-trace-99' })
+  })
 })

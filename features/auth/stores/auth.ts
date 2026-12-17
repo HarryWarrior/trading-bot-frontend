@@ -32,6 +32,8 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
   /** Last `ApiError.code` (pages translate it); null when none. */
   const error = ref<string | null>(null)
+  const errorStatus = ref<number | null>(null)
+  const errorRequestId = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!accessToken.value && !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -57,12 +59,18 @@ export const useAuthStore = defineStore('auth', () => {
   const signIn = async (email: string, password: string) => {
     loading.value = true
     error.value = null
+    errorStatus.value = null
+    errorRequestId.value = null
     try {
       const session = await authApi.signIn({ email, password })
       if (user.value && user.value.id !== session.user.id) resetUserStores()
       applySession(session)
     } catch (err) {
       error.value = codeOf(err)
+      if (err instanceof ApiError) {
+        errorStatus.value = err.status
+        errorRequestId.value = err.requestId
+      }
       throw err
     } finally {
       loading.value = false
@@ -143,5 +151,5 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
-  return { user, accessToken, ready, loading, error, isAuthenticated, isAdmin, signIn, refresh, signOut, restore, registerHooks }
+  return { user, accessToken, ready, loading, error, errorStatus, errorRequestId, isAuthenticated, isAdmin, signIn, refresh, signOut, restore, registerHooks }
 })

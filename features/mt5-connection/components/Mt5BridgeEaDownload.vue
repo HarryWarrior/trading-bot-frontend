@@ -22,7 +22,13 @@
         <p class="text-xs text-amber-700 dark:text-amber-400/90 mt-0.5">{{ t('mt5b.ea.unavailable_body') }}</p>
       </div>
     </div>
-    <p v-else-if="downloadError" role="alert" class="text-sm text-rose-600 dark:text-rose-400">{{ t(bridgeErrorKey(downloadError)) }}</p>
+    <AppErrorBanner
+      v-else-if="downloadError"
+      :message="t(bridgeErrorKey(downloadError))"
+      :code="downloadError"
+      :status="downloadErrorStatus"
+      :request-id="downloadErrorRequestId"
+    />
   </section>
 </template>
 
@@ -34,5 +40,5 @@ import { useMt5Bridge } from '../composables/useMt5Bridge'
 
 const { t } = useI18n()
 // downloadEa saves the file via saveFile; an unavailable EA (404 NOT_FOUND) only sets eaUnavailable.
-const { downloading, eaUnavailable, downloadError, downloadEa } = useMt5Bridge()
+const { downloading, eaUnavailable, downloadError, downloadErrorStatus, downloadErrorRequestId, downloadEa } = useMt5Bridge()
 </script>

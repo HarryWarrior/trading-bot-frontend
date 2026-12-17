@@ -11,7 +11,13 @@
         :hint="t('auth.password_hint')"
         :error="passwordError"
       />
-      <p v-if="errorCode" class="text-xs text-red-500 font-medium" role="alert">{{ t(authErrorKey(errorCode)) }}</p>
+      <AppErrorBanner
+        v-if="errorCode"
+        :message="t(authErrorKey(errorCode))"
+        :code="errorCode"
+        :status="errorStatus"
+        :request-id="errorRequestId"
+      />
       <AppButton type="submit" block :loading="loading">{{ t('auth.reset.submit') }}</AppButton>
     </form>
     <template #footer>
@@ -39,9 +45,13 @@ const password = ref('')
 const passwordError = ref('')
 const loading = ref(false)
 const errorCode = ref<string | null>(null)
+const errorStatus = ref<number | null>(null)
+const errorRequestId = ref<string | null>(null)
 
 const submit = async () => {
   errorCode.value = null
+  errorStatus.value = null
+  errorRequestId.value = null
   passwordError.value = isPasswordLengthValid(password.value) ? '' : t('auth.validation.password')
   if (passwordError.value) return
   loading.value = true
@@ -49,7 +59,13 @@ const submit = async () => {
     await authApi.resetPassword({ token: token.value, newPassword: password.value })
     await navigateTo('/login?reset=1')
   } catch (err) {
-    errorCode.value = err instanceof ApiError ? err.code : 'UNKNOWN'
+    if (err instanceof ApiError) {
+      errorCode.value = err.code
+      errorStatus.value = err.status
+      errorRequestId.value = err.requestId
+    } else {
+      errorCode.value = 'UNKNOWN'
+    }
   } finally {
     loading.value = false
   }

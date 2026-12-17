@@ -12,10 +12,15 @@
       <AppSkeleton height="h-28" />
     </div>
 
-    <div v-else-if="accountsError" class="dub-card p-5 flex flex-wrap items-center gap-3" role="alert">
-      <p class="text-sm text-rose-600 dark:text-rose-400">{{ t('mt5b.accounts.load_error') }} {{ t(bridgeErrorKey(accountsError)) }}</p>
-      <AppButton size="sm" variant="secondary" @click="loadAccounts()">{{ t('mt5b.retry') }}</AppButton>
-    </div>
+    <AppErrorBanner
+      v-else-if="accountsError"
+      :message="`${t('mt5b.accounts.load_error')} ${t(bridgeErrorKey(accountsError))}`"
+      :code="accountsError"
+      :status="accountsErrorStatus"
+      :request-id="accountsErrorRequestId"
+      retryable
+      @retry="loadAccounts()"
+    />
 
     <AppEmptyState
       v-else-if="!accounts.length"
@@ -67,5 +72,5 @@ import { useMt5Bridge } from '../composables/useMt5Bridge'
 import Mt5BridgeSetupSteps from './Mt5BridgeSetupSteps.vue'
 
 const { t } = useI18n()
-const { accounts, accountsLoading, accountsError, loadAccounts } = useMt5Bridge()
+const { accounts, accountsLoading, accountsError, accountsErrorStatus, accountsErrorRequestId, loadAccounts } = useMt5Bridge()
 </script>

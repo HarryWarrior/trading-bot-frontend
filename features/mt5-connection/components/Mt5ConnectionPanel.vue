@@ -20,9 +20,13 @@
         </p>
       </div>
 
-      <p v-if="store.error" role="alert" class="text-sm text-rose-600 dark:text-rose-400">
-        {{ t(mt5ErrorKey(store.error)) }}
-      </p>
+      <AppErrorBanner
+        v-if="store.error"
+        :message="t(mt5ErrorKey(store.error))"
+        :code="store.error"
+        :status="store.errorStatus"
+        :request-id="store.errorRequestId"
+      />
 
       <div class="space-y-3">
         <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5c.accounts.title') }}</h2>
