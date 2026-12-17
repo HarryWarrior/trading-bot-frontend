@@ -30,26 +30,11 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <button
-          v-for="tpl in catalog"
-          :key="tpl.key"
-          type="button"
-          :class="[
-            'p-4 rounded-xl border text-left transition-all cursor-pointer',
-            selectedTemplateKey === tpl.key
-              ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-900/70'
-              : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700',
-          ]"
-          @click="selectTemplate(tpl)"
-        >
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ tpl.name }}</span>
-            <AppBadge variant="neutral" size="xs">{{ tpl.key }}</AppBadge>
-          </div>
-          <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ tpl.description }}</p>
-        </button>
-      </div>
+      <StrategyPresetSelector
+        :catalog="catalog"
+        :selected-key="selectedTemplateKey"
+        @select="selectTemplate"
+      />
 
       <form class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-zinc-100 dark:border-zinc-800" @submit.prevent="submitStrategy">
         <AppInput
@@ -105,6 +90,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { StrategyTemplate, UserStrategy } from '../types'
+import StrategyPresetSelector from './StrategyPresetSelector.vue'
 
 const props = defineProps<{
   catalog: StrategyTemplate[]

@@ -65,15 +65,25 @@
     <BacktestRunPanel
       v-else-if="activeTab === 'backtest'"
       :strategies="strategies"
+      :catalog="catalog"
       :runs="runs"
       :selected-run="selectedRun"
       :selected-run-trades="selectedRunTrades"
+      :selected-run-benchmarks="selectedRunBenchmarks"
+      :selected-run-cost-sensitivity="selectedRunCostSensitivity"
+      :loading-benchmarks="loadingBenchmarks"
+      :loading-cost-sensitivity="loadingCostSensitivity"
+      :active-trade-context="activeTradeContext"
+      :loading-trade-context="loadingTradeContext"
+      :trade-context-error="tradeContextError"
       :candle-symbols="candleSymbols"
       :running-action="runningAction"
       :syncing-candles="syncingCandles"
       :candle-sync-message="candleSyncMessage"
       @run-backtest="onRunBacktest"
       @inspect-run="inspectRun"
+      @inspect-trade="onInspectTrade"
+      @clear-trade-inspector="clearTradeInspector"
       @import-csv="onImportCsv"
       @sync-candles="onSyncCandles"
     />
@@ -107,7 +117,7 @@ import {
   useQuoteStream,
   useStrategies,
 } from '~/features/strategies'
-import type { PromoteLiveInput } from '~/features/strategies'
+import type { CreateBacktestRunInput, PromoteLiveInput } from '~/features/strategies'
 
 const { t } = useI18n()
 useHead({ title: 'Strategies & Bots' })
@@ -121,6 +131,13 @@ const {
   runs,
   selectedRun,
   selectedRunTrades,
+  selectedRunBenchmarks,
+  selectedRunCostSensitivity,
+  loadingBenchmarks,
+  loadingCostSensitivity,
+  activeTradeContext,
+  loadingTradeContext,
+  tradeContextError,
   deployments,
   selectedEvents,
   chainValid,
@@ -135,6 +152,7 @@ const {
   errorStatus,
   errorRequestId,
   clearError,
+  clearTradeInspector,
   loadWorkspace,
   selectStrategy,
   createStrategy,
@@ -142,6 +160,7 @@ const {
   syncCandlesFromMt5,
   runBacktest,
   inspectRun,
+  loadTradeContext,
   stopBacktestPolling,
   createDeployment,
   startPaper,
@@ -169,15 +188,17 @@ onBeforeUnmount(() => {
   stopBacktestPolling()
 })
 
-const onRunBacktest = async (payload: {
-  strategyId: string
-  symbol: string
-  timeframe: string
-  initialBalance: number
-  startDate?: string | null
-  endDate?: string | null
-}) => {
+const onRunBacktest = async (payload: CreateBacktestRunInput) => {
   await runBacktest(payload)
+}
+
+const onInspectTrade = async (payload: {
+  runId: string
+  tradeNumber: number
+  barsBefore: number
+  barsAfter: number
+}) => {
+  await loadTradeContext(payload.runId, payload.tradeNumber, payload.barsBefore, payload.barsAfter)
 }
 
 const onCreateStrategy = async (payload: {

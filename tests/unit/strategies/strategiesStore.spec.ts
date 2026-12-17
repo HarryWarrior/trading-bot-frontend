@@ -23,6 +23,9 @@ vi.mock('~/features/strategies/api/backtesterApi', () => ({
     listRuns: vi.fn(),
     getRun: vi.fn(),
     listRunTrades: vi.fn(),
+    getRunBenchmarks: vi.fn(),
+    getRunCostSensitivity: vi.fn(),
+    getTradeChartContext: vi.fn(),
   },
 }))
 vi.mock('~/features/strategies/api/executionApi', () => ({
@@ -443,5 +446,80 @@ describe('useStrategiesStore', () => {
     await vi.advanceTimersByTimeAsync(85 * 800)
     expect(bApi.getRun).toHaveBeenCalledTimes(85)
     expect(store.selectedRun?.status).toBe('completed')
+  })
+
+  it('lazily fetches benchmarks/costSensitivity on inspectRun and caches trade chart context in Map', async () => {
+    const completed = makeRun({ id: 'r-010', status: 'completed', progressPct: 100 })
+    const bench = { runId: 'r-010', dataIntegrity: null, benchmarkSuite: null, periodStability: null }
+    const cost = { runId: 'r-010', costSensitivity: null }
+    const ctx60 = {
+      trade: {
+        tradeNumber: 2, symbol: 'EURUSD', side: 'BUY', volumeLots: 0.1,
+        entryTime: '2026-03-02T12:00:00Z', exitTime: '2026-03-02T14:00:00Z',
+        entryPrice: 1.085, exitPrice: 1.09, slPrice: 1.083, initialSl: 1.083, finalSl: 1.085,
+        tpPrice: 1.09, beTriggeredAt: '2026-03-02T13:00:00Z', initialRiskUsd: 20, rMultiple: 2.5,
+        grossPnl: 50, commission: 0.7, swapUsd: 0, netPnl: 49.3, exitReason: 'TP', intraBarAmbiguous: false,
+      },
+      bars: [{ time: '2026-03-02T12:00:00Z', open: 1.085, high: 1.086, low: 1.084, close: 1.0855, volume: 100 }],
+      entryBarIndex: 0,
+      exitBarIndex: 0,
+      windowTruncated: false,
+      anchorGapBars: 0,
+    }
+    const ctx120 = { ...ctx60, windowTruncated: true, anchorGapBars: 15 }
+
+    bApi.getRun.mockResolvedValue(completed)
+    bApi.listRunTrades.mockResolvedValue(page([]))
+    bApi.getRunBenchmarks.mockResolvedValue(bench)
+    bApi.getRunCostSensitivity.mockResolvedValue(cost)
+    bApi.getTradeChartContext.mockResolvedValueOnce(ctx60).mockResolvedValueOnce(ctx120)
+
+    const store = useStrategiesStore()
+    await store.inspectRun('r-010')
+    await Promise.resolve()
+
+    expect(bApi.getRunBenchmarks).toHaveBeenCalledWith('r-010')
+    expect(bApi.getRunCostSensitivity).toHaveBeenCalledWith('r-010')
+    expect(store.selectedRunBenchmarks).toEqual(bench)
+    expect(store.selectedRunCostSensitivity).toEqual(cost)
+
+    // First call fetches from API and caches
+    const first = await store.loadTradeContext('r-010', 2, 60, 30)
+    expect(first).toEqual(ctx60)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(1)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledWith('r-010', 2, 60, 30)
+
+    // Second call with same key hits Map cache (zero HTTP calls)
+    const second = await store.loadTradeContext('r-010', 2, 60, 30)
+    expect(second).toEqual(ctx60)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(1)
+    expect(store.activeTradeContext).toEqual(ctx60)
+
+    // Expanded context (120/80) uses distinct cache key and fetches
+    const expanded = await store.loadTradeContext('r-010', 2, 120, 80)
+    expect(expanded).toEqual(ctx120)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(2)
+    expect(bApi.getTradeChartContext).toHaveBeenLastCalledWith('r-010', 2, 120, 80)
+
+    // Error handling preserves requestId in tradeContextError
+    bApi.getTradeChartContext.mockRejectedValueOnce(
+      new ApiError('NOT_FOUND', 'Trade not found', 404, undefined, 'req-xyz-123'),
+    )
+    const failed = await store.loadTradeContext('r-010', 99, 60, 30)
+    expect(failed).toBeNull()
+    expect(store.tradeContextError).toEqual({
+      code: 'NOT_FOUND',
+      message: 'Trade not found',
+      status: 404,
+      requestId: 'req-xyz-123',
+    })
+
+    // resetUserStores clears all Spec 010 inspector & benchmark state
+    resetUserStores()
+    expect(store.selectedRunBenchmarks).toBeNull()
+    expect(store.selectedRunCostSensitivity).toBeNull()
+    expect(store.tradeContextCache.size).toBe(0)
+    expect(store.activeTradeContext).toBeNull()
+    expect(store.tradeContextError).toBeNull()
   })
 })

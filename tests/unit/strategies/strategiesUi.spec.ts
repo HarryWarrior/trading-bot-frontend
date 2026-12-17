@@ -133,6 +133,25 @@ describe('strategies UI safety and hexagonal rules', () => {
     expect(page).toContain('syncCandlesFromMt5')
   })
 
+  it('Spec 010 components keep hexagonal boundaries, v5 lightweight-charts, and zero Math.random', () => {
+    const drawer = component('BacktestTradeInspectorDrawer')
+    expect(drawer).toContain('addSeries(CandlestickSeries')
+    expect(drawer).toContain('createSeriesMarkers(')
+    expect(drawer).not.toContain('addCandlestickSeries')
+    expect(drawer).not.toContain('.setMarkers(')
+    expect(drawer).not.toContain('$fetch')
+    expect(drawer).not.toContain('useApiClient')
+    expect(drawer).not.toContain('Math.random')
+
+    const panel = component('BacktestRunPanel')
+    expect(panel).toContain('<BacktestRiskConfigForm')
+    expect(panel).toContain('<BacktestValidationSummary')
+    expect(panel).toContain('<BacktestBenchmarkChart')
+    expect(panel).toContain('<BacktestCostSensitivityPanel')
+    expect(panel).toContain('<BacktestPeriodStabilityTable')
+    expect(panel).toContain('<BacktestTradeInspectorDrawer')
+  })
+
   it('MandateConfirmModal and DeploymentPanel enforce promotion gate, BookMismatch, and stale banners', () => {
     const depPanel = component('DeploymentPanel')
     expect(depPanel).toContain('<MandateConfirmModal')

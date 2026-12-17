@@ -15,64 +15,87 @@
         </span>
       </div>
 
-      <form class="grid grid-cols-1 md:grid-cols-6 gap-3" @submit.prevent="submitBacktest">
-        <div class="md:col-span-2">
-          <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1">Strategy</label>
-          <select
-            v-model="selectedStrategyId"
-            class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
-          >
-            <option v-for="s in strategies" :key="s.id" :value="s.id">{{ s.name }}</option>
-          </select>
+      <!-- Optional Curated Risk Presets -->
+      <div v-if="catalog.length > 0" class="space-y-2">
+        <StrategyPresetSelector
+          :catalog="catalog"
+          :selected-key="activePresetKey"
+          @select="applyTemplatePreset"
+        />
+      </div>
+
+      <form class="space-y-4" @submit.prevent="submitBacktest">
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1">Strategy</label>
+            <select
+              v-model="selectedStrategyId"
+              class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
+            >
+              <option v-for="s in strategies" :key="s.id" :value="s.id">{{ s.name }}</option>
+            </select>
+          </div>
+          <AppInput :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
+          <AppInput :model-value="timeframe" label="Timeframe" @update:model-value="onTimeframeInput" />
+          <div class="md:col-span-2">
+            <AppInput v-model="initialBalance" type="number" label="Initial Balance" />
+          </div>
+          <div class="md:col-span-2">
+            <AppInput :model-value="startDate" type="date" :label="t('strategies.backtest.start_date')" @update:model-value="onStartDateInput" />
+          </div>
+          <div class="md:col-span-2">
+            <AppInput :model-value="endDate" type="date" :label="t('strategies.backtest.end_date')" @update:model-value="onEndDateInput" />
+          </div>
+          <div class="md:col-span-2 flex items-end">
+            <AppButton type="submit" variant="primary" :loading="runningAction" :disabled="!selectedStrategyId">
+              {{ t('strategies.backtest.run_btn') }}
+            </AppButton>
+          </div>
+          <div class="md:col-span-6 flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 mr-1">
+              {{ t('strategies.backtest.date_presets') }}:
+            </span>
+            <button
+              v-for="preset in BACKTEST_DATE_PRESETS"
+              :key="preset"
+              type="button"
+              :data-testid="`date-preset-${preset}`"
+              :class="[
+                'rounded-md border px-2 py-1 text-xs font-medium transition-colors',
+                activePreset === preset
+                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100'
+                  : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 hover:border-emerald-500 dark:hover:border-emerald-500 text-zinc-700 dark:text-zinc-200',
+              ]"
+              @click="applyDatePreset(preset)"
+            >
+              {{ preset === 'All' ? t('strategies.backtest.preset_all') : preset }}
+            </button>
+            <AppButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              data-testid="sync-candles-btn"
+              class="ml-auto"
+              :loading="Boolean(syncingCandles)"
+              :disabled="!canSyncCandles"
+              @click="submitSyncCandles"
+            >
+              {{ t('strategies.backtest.sync_mt5') }}
+            </AppButton>
+          </div>
         </div>
-        <AppInput :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
-        <AppInput :model-value="timeframe" label="Timeframe" @update:model-value="onTimeframeInput" />
-        <div class="md:col-span-2">
-          <AppInput v-model="initialBalance" type="number" label="Initial Balance" />
-        </div>
-        <div class="md:col-span-2">
-          <AppInput :model-value="startDate" type="date" :label="t('strategies.backtest.start_date')" @update:model-value="onStartDateInput" />
-        </div>
-        <div class="md:col-span-2">
-          <AppInput :model-value="endDate" type="date" :label="t('strategies.backtest.end_date')" @update:model-value="onEndDateInput" />
-        </div>
-        <div class="md:col-span-2 flex items-end">
-          <AppButton type="submit" variant="primary" :loading="runningAction" :disabled="!selectedStrategyId">
-            {{ t('strategies.backtest.run_btn') }}
-          </AppButton>
-        </div>
-        <div class="md:col-span-6 flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 mr-1">
-            {{ t('strategies.backtest.date_presets') }}:
-          </span>
-          <button
-            v-for="preset in BACKTEST_DATE_PRESETS"
-            :key="preset"
-            type="button"
-            :data-testid="`date-preset-${preset}`"
-            :class="[
-              'rounded-md border px-2 py-1 text-xs font-medium transition-colors',
-              activePreset === preset
-                ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100'
-                : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 hover:border-emerald-500 dark:hover:border-emerald-500 text-zinc-700 dark:text-zinc-200',
-            ]"
-            @click="applyDatePreset(preset)"
-          >
-            {{ preset === 'All' ? t('strategies.backtest.preset_all') : preset }}
-          </button>
-          <AppButton
-            type="button"
-            variant="secondary"
-            size="xs"
-            data-testid="sync-candles-btn"
-            class="ml-auto"
-            :loading="Boolean(syncingCandles)"
-            :disabled="!canSyncCandles"
-            @click="submitSyncCandles"
-          >
-            {{ t('strategies.backtest.sync_mt5') }}
-          </AppButton>
-        </div>
+
+        <BacktestRiskConfigForm
+          :risk-config="riskConfig"
+          :execution-guards="executionGuards"
+          :validation-config="validationConfig"
+          :symbol-spec="symbolSpec"
+          :preset-name="activePresetName"
+          @update:risk-config="riskConfig = $event"
+          @update:execution-guards="executionGuards = $event"
+          @update:validation-config="validationConfig = $event"
+          @update:symbol-spec="symbolSpec = $event"
+        />
       </form>
 
       <div
@@ -230,40 +253,128 @@
         </div>
       </div>
 
+      <!-- Spec 010 Rigor & Integrity Summary -->
+      <BacktestValidationSummary
+        :run="selectedRun"
+        :benchmarks="selectedRunBenchmarks"
+        :cost-sensitivity="selectedRunCostSensitivity"
+      />
+
       <div v-if="selectedRun.equityCurve.length > 0">
         <p class="text-xs font-medium text-zinc-500 mb-2">{{ t('strategies.backtest.equity_curve') }}</p>
         <div ref="chartEl" class="w-full h-72" />
       </div>
 
-      <div v-if="selectedRunTrades.length > 0" class="overflow-x-auto">
-        <table class="min-w-full text-xs">
-          <thead class="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
-            <tr>
-              <th class="py-2 text-left">#</th>
-              <th class="py-2 text-left">Side</th>
-              <th class="py-2 text-right">Lots</th>
-              <th class="py-2 text-right">Entry</th>
-              <th class="py-2 text-right">Exit</th>
-              <th class="py-2 text-left">Reason</th>
-              <th class="py-2 text-right">Net PnL</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-            <tr v-for="tr in selectedRunTrades" :key="tr.tradeNumber">
-              <td class="py-2 font-mono">{{ tr.tradeNumber }}</td>
-              <td class="py-2">{{ tr.side }}</td>
-              <td class="py-2 text-right font-mono">{{ tr.volumeLots.toFixed(2) }}</td>
-              <td class="py-2 text-right font-mono">{{ tr.entryPrice.toFixed(5) }}</td>
-              <td class="py-2 text-right font-mono">{{ tr.exitPrice.toFixed(5) }}</td>
-              <td class="py-2">
-                <AppBadge :variant="tr.intraBarAmbiguous ? 'warning' : 'neutral'" size="xs">
-                  {{ tr.exitReason }}
-                </AppBadge>
-              </td>
-              <td class="py-2 text-right font-mono">{{ tr.netPnl.toFixed(2) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- Spec 010 Benchmark & Monte Carlo Comparison -->
+      <BacktestBenchmarkChart
+        v-if="selectedRun.status === 'completed'"
+        :strategy-equity-curve="selectedRun.equityCurve"
+        :initial-balance="selectedRun.initialBalance"
+        :benchmarks="selectedRunBenchmarks"
+        :loading="loadingBenchmarks"
+      />
+
+      <!-- Spec 010 Cost Sensitivity Sweep -->
+      <BacktestCostSensitivityPanel
+        v-if="selectedRun.status === 'completed'"
+        :cost-sensitivity="selectedRunCostSensitivity"
+        :loading="loadingCostSensitivity"
+      />
+
+      <!-- Spec 010 Period Stability & Overfitting Audit -->
+      <BacktestPeriodStabilityTable
+        v-if="selectedRun.status === 'completed'"
+        :period-stability="selectedRunBenchmarks?.periodStability ?? null"
+        :loading="loadingBenchmarks"
+      />
+
+      <!-- Representative Picks Quick-Launch & Trades Table -->
+      <div v-if="selectedRunTrades.length > 0" class="space-y-3">
+        <div
+          v-if="selectedRun.representativePicks"
+          class="flex flex-wrap items-center gap-2"
+          data-testid="trades-representative-picks"
+        >
+          <AppButton
+            v-if="selectedRun.representativePicks.winningTp !== null"
+            size="xs"
+            variant="secondary"
+            data-testid="quick-pick-winning-tp"
+            @click="openTradeInspector(selectedRun.representativePicks.winningTp!)"
+          >
+            {{ t('strategies.inspector.pick_winning_tp') }} #{{ selectedRun.representativePicks.winningTp }}
+          </AppButton>
+          <AppButton
+            v-if="selectedRun.representativePicks.losingSl !== null"
+            size="xs"
+            variant="secondary"
+            data-testid="quick-pick-losing-sl"
+            @click="openTradeInspector(selectedRun.representativePicks.losingSl!)"
+          >
+            {{ t('strategies.inspector.pick_losing_sl') }} #{{ selectedRun.representativePicks.losingSl }}
+          </AppButton>
+          <AppButton
+            v-if="selectedRun.representativePicks.signalClose !== null"
+            size="xs"
+            variant="secondary"
+            data-testid="quick-pick-signal-close"
+            @click="openTradeInspector(selectedRun.representativePicks.signalClose!)"
+          >
+            {{ t('strategies.inspector.pick_signal_close') }} #{{ selectedRun.representativePicks.signalClose }}
+          </AppButton>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-xs">
+            <thead class="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
+              <tr>
+                <th class="py-2 text-left">#</th>
+                <th class="py-2 text-left">Side</th>
+                <th class="py-2 text-right">Lots</th>
+                <th class="py-2 text-right">Entry</th>
+                <th class="py-2 text-right">Exit</th>
+                <th class="py-2 text-left">Reason</th>
+                <th class="py-2 text-right">{{ t('strategies.inspector.r_multiple') }}</th>
+                <th class="py-2 text-right">{{ t('strategies.inspector.swap') }}</th>
+                <th class="py-2 text-right">Net PnL</th>
+                <th class="py-2 text-right" />
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+              <tr
+                v-for="tr in selectedRunTrades"
+                :key="tr.tradeNumber"
+                class="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
+                :data-testid="`trade-row-${tr.tradeNumber}`"
+                @click="openTradeInspector(tr.tradeNumber)"
+              >
+                <td class="py-2 font-mono">{{ tr.tradeNumber }}</td>
+                <td class="py-2">{{ tr.side }}</td>
+                <td class="py-2 text-right font-mono">{{ tr.volumeLots.toFixed(2) }}</td>
+                <td class="py-2 text-right font-mono">{{ tr.entryPrice.toFixed(5) }}</td>
+                <td class="py-2 text-right font-mono">{{ tr.exitPrice.toFixed(5) }}</td>
+                <td class="py-2">
+                  <AppBadge :variant="tr.intraBarAmbiguous ? 'warning' : 'neutral'" size="xs">
+                    {{ tr.exitReason }}
+                  </AppBadge>
+                </td>
+                <td class="py-2 text-right font-mono">{{ formatNullableMetric(tr.rMultiple, 2, 'R') }}</td>
+                <td class="py-2 text-right font-mono">{{ tr.swapUsd.toFixed(2) }}</td>
+                <td class="py-2 text-right font-mono">{{ tr.netPnl.toFixed(2) }}</td>
+                <td class="py-2 text-right">
+                  <AppButton
+                    size="xs"
+                    variant="subtle"
+                    :data-testid="`inspect-trade-btn-${tr.tradeNumber}`"
+                    @click.stop="openTradeInspector(tr.tradeNumber)"
+                  >
+                    {{ t('strategies.inspector.inspect_btn') }}
+                  </AppButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -290,6 +401,21 @@
         </div>
       </div>
     </div>
+
+    <BacktestTradeInspectorDrawer
+      :open="inspectorOpen"
+      :trades="selectedRunTrades"
+      :active-trade-number="activeInspectorTradeNumber"
+      :representative-picks="selectedRun?.representativePicks ?? null"
+      :context="activeTradeContext"
+      :loading="loadingTradeContext"
+      :error="tradeContextError"
+      :expanded-context="expandedInspectorContext"
+      @close="closeTradeInspector"
+      @select-trade="openTradeInspector"
+      @toggle-context="toggleInspectorContext"
+      @retry="retryTradeInspector"
+    />
   </div>
 </template>
 
@@ -300,6 +426,10 @@ import { useContextualHelp } from '~/features/help'
 import {
   BACKTEST_DATE_PRESETS,
   computeBacktestDatePreset,
+  createDefaultExecutionGuards,
+  createDefaultRiskConfig,
+  createDefaultValidationConfig,
+  formatNullableMetric,
   toDateOnly,
   type BacktestDatePreset,
 } from '../composables/strategyView'
@@ -308,30 +438,61 @@ import type {
   BacktestRunSummary,
   BacktestTrade,
   CandleSymbolInfo,
+  CreateBacktestRunInput,
+  ExecutionGuards,
+  RiskConfig,
+  RunBenchmarks,
+  RunCostSensitivity,
+  StoreErrorInfo,
+  StrategyTemplate,
+  SymbolSpecOverride,
+  TradeChartContext,
   UserStrategy,
+  ValidationConfig,
 } from '../types'
+import StrategyPresetSelector from './StrategyPresetSelector.vue'
+import BacktestRiskConfigForm from './BacktestRiskConfigForm.vue'
+import BacktestValidationSummary from './BacktestValidationSummary.vue'
+import BacktestBenchmarkChart from './BacktestBenchmarkChart.vue'
+import BacktestCostSensitivityPanel from './BacktestCostSensitivityPanel.vue'
+import BacktestPeriodStabilityTable from './BacktestPeriodStabilityTable.vue'
+import BacktestTradeInspectorDrawer from './BacktestTradeInspectorDrawer.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   strategies: UserStrategy[]
+  catalog?: StrategyTemplate[]
   runs: BacktestRunSummary[]
   selectedRun: BacktestRunDetail | null
   selectedRunTrades: BacktestTrade[]
+  selectedRunBenchmarks?: RunBenchmarks | null
+  selectedRunCostSensitivity?: RunCostSensitivity | null
+  loadingBenchmarks?: boolean
+  loadingCostSensitivity?: boolean
+  activeTradeContext?: TradeChartContext | null
+  loadingTradeContext?: boolean
+  tradeContextError?: StoreErrorInfo | null
   candleSymbols: CandleSymbolInfo[]
   runningAction: boolean
   syncingCandles?: boolean
   candleSyncMessage?: string | null
-}>()
+}>(), {
+  catalog: () => [],
+  selectedRunBenchmarks: null,
+  selectedRunCostSensitivity: null,
+  loadingBenchmarks: false,
+  loadingCostSensitivity: false,
+  activeTradeContext: null,
+  loadingTradeContext: false,
+  tradeContextError: null,
+  syncingCandles: false,
+  candleSyncMessage: null,
+})
 
 const emit = defineEmits<{
-  (e: 'run-backtest', payload: {
-    strategyId: string
-    symbol: string
-    timeframe: string
-    initialBalance: number
-    startDate?: string | null
-    endDate?: string | null
-  }): void
+  (e: 'run-backtest', payload: CreateBacktestRunInput): void
   (e: 'inspect-run', runId: string): void
+  (e: 'inspect-trade', payload: { runId: string; tradeNumber: number; barsBefore: number; barsAfter: number }): void
+  (e: 'clear-trade-inspector'): void
   (e: 'import-csv', payload: { symbol: string; timeframe: string; csvContent: string }): void
   (e: 'sync-candles', payload: {
     symbol: string
@@ -354,6 +515,17 @@ const chartEl = ref<HTMLElement | null>(null)
 const hasUserEdited = ref(false)
 const hasAutoPrefilled = ref(false)
 const activePreset = ref<BacktestDatePreset | null>(null)
+const riskConfig = ref<RiskConfig>(createDefaultRiskConfig())
+const executionGuards = ref<ExecutionGuards>(createDefaultExecutionGuards())
+const validationConfig = ref<ValidationConfig>(createDefaultValidationConfig())
+const symbolSpec = ref<SymbolSpecOverride | null>(null)
+const activePresetKey = ref<string | null>(null)
+const activePresetName = ref<string | null>(null)
+
+const inspectorOpen = ref(false)
+const activeInspectorTradeNumber = ref<number | null>(null)
+const expandedInspectorContext = ref(false)
+
 let plotly: any = null
 
 const isRunActive = computed(() =>
@@ -373,6 +545,34 @@ const matchingDataset = computed<CandleSymbolInfo | null>(() => {
     ) ?? null
   )
 })
+
+const applyTemplatePreset = (tpl: StrategyTemplate) => {
+  activePresetKey.value = tpl.key
+  activePresetName.value = tpl.name
+  if (tpl.recommendedRiskConfig) {
+    riskConfig.value = createDefaultRiskConfig(tpl.recommendedRiskConfig)
+  }
+  const matchingStrategy = props.strategies.find((s) => s.templateKey === tpl.key)
+  if (matchingStrategy) {
+    selectedStrategyId.value = matchingStrategy.id
+  }
+}
+
+watch(
+  selectedStrategyId,
+  (id) => {
+    const strat = props.strategies.find((s) => s.id === id)
+    if (!strat) return
+    const tpl = props.catalog.find((c) => c.key === strat.templateKey)
+    if (tpl) {
+      activePresetKey.value = tpl.key
+      activePresetName.value = tpl.name
+      if (tpl.recommendedRiskConfig) {
+        riskConfig.value = createDefaultRiskConfig(tpl.recommendedRiskConfig)
+      }
+    }
+  },
+)
 
 const formatDateRange = (ds: CandleSymbolInfo): string => {
   const first = toDateOnly(ds.firstTime)
@@ -439,6 +639,48 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => props.selectedRun?.id,
+  () => {
+    inspectorOpen.value = false
+    activeInspectorTradeNumber.value = null
+    expandedInspectorContext.value = false
+  },
+)
+
+const openTradeInspector = (tradeNumber: number) => {
+  if (!props.selectedRun) return
+  inspectorOpen.value = true
+  activeInspectorTradeNumber.value = tradeNumber
+  const barsBefore = expandedInspectorContext.value ? 120 : 60
+  const barsAfter = expandedInspectorContext.value ? 80 : 30
+  emit('inspect-trade', {
+    runId: props.selectedRun.id,
+    tradeNumber,
+    barsBefore,
+    barsAfter,
+  })
+}
+
+const toggleInspectorContext = () => {
+  expandedInspectorContext.value = !expandedInspectorContext.value
+  if (activeInspectorTradeNumber.value !== null) {
+    openTradeInspector(activeInspectorTradeNumber.value)
+  }
+}
+
+const retryTradeInspector = () => {
+  if (activeInspectorTradeNumber.value !== null) {
+    openTradeInspector(activeInspectorTradeNumber.value)
+  }
+}
+
+const closeTradeInspector = () => {
+  inspectorOpen.value = false
+  activeInspectorTradeNumber.value = null
+  emit('clear-trade-inspector')
+}
+
 const drawCurve = async () => {
   await nextTick()
   if (!chartEl.value || !props.selectedRun?.equityCurve.length) return
@@ -486,6 +728,10 @@ const submitBacktest = () => {
     initialBalance: Number(initialBalance.value) || 5000,
     startDate: startDate.value.trim() || null,
     endDate: endDate.value.trim() || null,
+    riskConfig: riskConfig.value,
+    executionGuards: executionGuards.value,
+    validationConfig: validationConfig.value,
+    symbolSpec: symbolSpec.value,
   })
 }
 

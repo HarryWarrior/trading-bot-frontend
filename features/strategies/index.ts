@@ -9,6 +9,12 @@ export { useQuoteStream, evaluateQuoteStaleness, resolveQuoteWsUrl } from './com
 export {
   strategyErrorKey,
   deploymentStatusVariant,
+  resolveMarketRegimeVariant,
+  createDefaultRiskConfig,
+  createDefaultExecutionGuards,
+  createDefaultValidationConfig,
+  buildTradeContextCacheKey,
+  formatNullableMetric,
   BACKTEST_DATE_PRESETS,
   computeBacktestDatePreset,
   toDateOnly,

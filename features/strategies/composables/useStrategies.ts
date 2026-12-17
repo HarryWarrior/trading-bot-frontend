@@ -7,6 +7,7 @@ export const useStrategies = () => {
   return {
     ...refs,
     clearError: store.clearError,
+    clearTradeInspector: store.clearTradeInspector,
     loadWorkspace: store.loadWorkspace,
     selectStrategy: store.selectStrategy,
     createStrategy: store.createStrategy,
@@ -15,6 +16,9 @@ export const useStrategies = () => {
     syncCandlesFromMt5: store.syncCandlesFromMt5,
     runBacktest: store.runBacktest,
     inspectRun: store.inspectRun,
+    loadRunBenchmarks: store.loadRunBenchmarks,
+    loadRunCostSensitivity: store.loadRunCostSensitivity,
+    loadTradeContext: store.loadTradeContext,
     stopBacktestPolling: store.stopBacktestPolling,
     reset: store.reset,
     createDeployment: store.createDeployment,

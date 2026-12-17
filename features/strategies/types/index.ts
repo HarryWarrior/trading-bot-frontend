@@ -1,4 +1,4 @@
-/** View types for the Spec 003 Strategies, Backtester, and Execution feature. */
+/** View types for the Strategies, Backtester (Spec 003 + Spec 010), and Execution features. */
 
 export interface PageMeta {
   page: number
@@ -20,6 +20,90 @@ export interface StrategyParamSpec {
   max: number
 }
 
+export type MarketRegime = 'trend' | 'range' | 'session_breakout'
+export type SlMode = 'atr_multiple' | 'pips'
+export type TpMode = 'rr_multiple' | 'atr_multiple' | 'pips'
+export type SizingMode = 'fixed_lots' | 'risk_pct_equity' | 'risk_usd_fixed'
+export type TrailMode = 'none' | 'atr' | 'r_multiple'
+export type ValidationMode = 'single' | 'is_oos_split' | 'train_val_test' | 'walk_forward'
+export type MissingFillPolicy = 'none' | 'ffill'
+
+export interface RiskConfig {
+  slMode: SlMode
+  slAtrMult: number | null
+  slPips: number | null
+  tpMode: TpMode
+  targetRr: number | null
+  tpAtrMult: number | null
+  tpPips: number | null
+  sizingMode: SizingMode
+  fixedLots: number | null
+  riskPct: number | null
+  riskUsd: number | null
+  beTriggerR: number | null
+  beOffsetPips: number
+  trailMode: TrailMode
+  trailAtrMult: number | null
+  trailRMult: number | null
+}
+
+export interface ExecutionGuards {
+  sessionStartUtc: number | null
+  sessionEndUtc: number | null
+  maxSpreadPips: number | null
+  maxSpreadToSlRatio: number
+}
+
+export interface BenchmarkConfig {
+  includeBuyAndHold: boolean
+  randomTrials: number
+  randomSeedBase: number
+}
+
+export interface ValidationConfig {
+  validationMode: ValidationMode
+  oosRatio: number
+  valRatio: number
+  walkForwardFolds: number
+  embargoBars: number
+  missingFillPolicy: MissingFillPolicy
+  benchmarkConfig: BenchmarkConfig
+  costSweepMultipliers: number[]
+  bootstrapBlocks: number | null
+  effectiveTrialsCount: number | null
+}
+
+export interface SymbolSpecOverride {
+  pipSize: number | null
+  tickSize: number | null
+  lotStep: number | null
+  minLot: number | null
+  maxLot: number | null
+  contractSize: number | null
+  swapLongPerLotNight: number | null
+  swapShortPerLotNight: number | null
+  tripleSwapWeekday: number
+  rolloverHourUtc: number
+}
+
+export interface CreateBacktestRunInput {
+  strategyId: string
+  strategyVersionId?: string | null
+  symbol: string
+  timeframe: string
+  initialBalance: number
+  spreadPoints?: number
+  commissionPerLot?: number
+  slippagePoints?: number
+  startDate?: string | null
+  endDate?: string | null
+  runSync?: boolean
+  riskConfig?: RiskConfig | null
+  executionGuards?: ExecutionGuards | null
+  validationConfig?: ValidationConfig | null
+  symbolSpec?: SymbolSpecOverride | null
+}
+
 export interface StrategyTemplate {
   key: string
   name: string
@@ -27,6 +111,8 @@ export interface StrategyTemplate {
   defaultParams: Record<string, number>
   paramSchema: Record<string, StrategyParamSpec>
   supportedTimeframes: string[]
+  marketRegime: MarketRegime
+  recommendedRiskConfig: RiskConfig | null
 }
 
 export interface UserStrategy {
@@ -50,6 +136,25 @@ export interface StrategyVersion {
   createdAt: string
 }
 
+export interface DataIntegrityReport {
+  barsCount: number
+  startUtc: string | null
+  endUtc: string | null
+  isStrictlyMonotonic: boolean
+  duplicateTimestampsCount: number
+  missingCalendarBarsCount: number
+  ohlcInvariantValid: boolean
+  nonPositivePriceOrVolumeCount: number
+  missingFillPolicy: MissingFillPolicy
+  passed: boolean
+}
+
+export interface RepresentativePicks {
+  winningTp: number | null
+  losingSl: number | null
+  signalClose: number | null
+}
+
 export interface RiskMetrics {
   totalTrades: number
   winningTrades: number
@@ -69,6 +174,14 @@ export interface RiskMetrics {
   ulcerIndex: number
   var95Pct: number
   cvar95Pct: number
+  avgR: number | null
+  expectancyR: number | null
+  sqn: number | null
+  totalSwapUsd: number
+  skippedRiskTooSmallCount: number
+  spreadBlockedCount: number
+  exposurePct: number
+  turnoverPer30d: number
 }
 
 export interface BacktestEquityPoint {
@@ -94,6 +207,12 @@ export interface BacktestTrade {
   commission: number
   netPnl: number
   intraBarAmbiguous: boolean
+  initialSl: number | null
+  finalSl: number | null
+  initialRiskUsd: number | null
+  rMultiple: number | null
+  swapUsd: number
+  beTriggeredAt: string | null
 }
 
 export interface BacktestRunSummary {
@@ -114,6 +233,10 @@ export interface BacktestRunSummary {
   reconciliationDelta: number | null
   errorMessage: string | null
   metrics: RiskMetrics | null
+  validationMode: ValidationMode
+  warnings: string[]
+  dataIntegrityPassed: boolean | null
+  representativePicks: RepresentativePicks | null
   createdAt: string
   startedAt: string | null
   completedAt: string | null
@@ -123,6 +246,159 @@ export interface BacktestRunSummary {
 export interface BacktestRunDetail extends BacktestRunSummary {
   params: Record<string, number>
   equityCurve: BacktestEquityPoint[]
+  riskConfig: RiskConfig | null
+  executionGuards: ExecutionGuards | null
+  validationConfig: ValidationConfig | null
+  symbolSpec: SymbolSpecOverride | null
+  dataIntegrity: DataIntegrityReport | null
+  isMetrics: RiskMetrics | null
+  oosMetrics: RiskMetrics | null
+}
+
+export interface BenchmarkEquityPoint {
+  time: string
+  equity: number
+}
+
+export interface BuyAndHoldBenchmark {
+  finalBalance: number
+  returnPct: number
+  maxDrawdownPct: number
+  sharpeRatio: number
+  exposurePct: number
+  nTrades: number
+}
+
+export interface RandomMonteCarloBenchmark {
+  trials: number
+  meanReturnPct: number
+  medianReturnPct: number
+  pRandomBeatsBh: number
+  strategySkillPercentile: number
+  p05EquityCurve: BenchmarkEquityPoint[]
+  medianEquityCurve: BenchmarkEquityPoint[]
+  p95EquityCurve: BenchmarkEquityPoint[]
+}
+
+export interface BenchmarkSuite {
+  buyAndHold: BuyAndHoldBenchmark
+  randomMonteCarlo: RandomMonteCarloBenchmark
+  strategyExposurePct: number
+  turnoverPer30d: number
+  deltaVsBhPp: number
+}
+
+export interface PeriodMetrics {
+  label: string
+  startUtc: string
+  endUtc: string
+  barsCount: number
+  returnPct: number
+  bhReturnPct: number
+  deltaVsBhPp: number
+  sharpeRatio: number
+  maxDrawdownPct: number
+  nTrades: number
+  exposurePct: number
+  isSharpeRatio: number | null
+}
+
+export interface BootstrapCI {
+  returnPctLow: number
+  returnPctHigh: number
+  sharpeLow: number
+  sharpeHigh: number
+  blockLength: number
+  nResamples: number
+}
+
+export interface PeriodStabilityReport {
+  validationMode: ValidationMode
+  embargoBars: number
+  periods: PeriodMetrics[]
+  overfittingRatio: number | null
+  effectiveTrialsCount: number
+  deflatedSharpeRatio: number | null
+  bootstrapCi95: BootstrapCI | null
+  overfitWarning: boolean
+}
+
+export interface RunBenchmarks {
+  runId: string
+  dataIntegrity: DataIntegrityReport | null
+  benchmarkSuite: BenchmarkSuite | null
+  periodStability: PeriodStabilityReport | null
+}
+
+export interface CostSensitivityPoint {
+  multiplier: number
+  effectiveCommissionBps: number
+  effectiveSpreadPips: number
+  returnPct: number
+  netPnlUsd: number
+  sharpeRatio: number
+  nTrades: number
+  costDragPp: number
+}
+
+export interface CostSensitivityReport {
+  points: CostSensitivityPoint[]
+  costDragPpAt1x: number
+  breakevenFrictionMultiplier: number | null
+}
+
+export interface RunCostSensitivity {
+  runId: string
+  costSensitivity: CostSensitivityReport | null
+}
+
+export interface TradeContextSummary {
+  tradeNumber: number
+  symbol: string
+  side: string
+  volumeLots: number
+  entryTime: string
+  exitTime: string
+  entryPrice: number
+  exitPrice: number
+  slPrice: number | null
+  initialSl: number | null
+  finalSl: number | null
+  tpPrice: number | null
+  beTriggeredAt: string | null
+  initialRiskUsd: number | null
+  rMultiple: number | null
+  grossPnl: number
+  commission: number
+  swapUsd: number
+  netPnl: number
+  exitReason: string
+  intraBarAmbiguous: boolean
+}
+
+export interface TradeContextBar {
+  time: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+
+export interface TradeChartContext {
+  trade: TradeContextSummary
+  bars: TradeContextBar[]
+  entryBarIndex: number
+  exitBarIndex: number
+  windowTruncated: boolean
+  anchorGapBars: number
+}
+
+export interface StoreErrorInfo {
+  code: string
+  message: string
+  status: number | null
+  requestId: string | null
 }
 
 export interface CandleSymbolInfo {
