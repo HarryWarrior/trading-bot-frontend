@@ -2,12 +2,21 @@
 
 Workflow: [`.agents/rules/docs-and-specs.md`](../.agents/rules/docs-and-specs.md). Numbers are shared
 with `Trading-bot-backend`, whose design of the same number is the source of truth for intent.
-**Next free number: 005.**
+**Next free number: 014.**
 
 | # | Title | Status | Frontend | Backend counterpart |
 |---|---|---|---|---|
 | 000 | Agents foundation | done | [design](000-agents-foundation/design.md) | `specs/000-agents-foundation/` (design + plan) |
 | 001 | Real data only: login + feature modules | done | [design](001-feature-migration/design.md) | `specs/001-service-migration/` |
-| 002 | MT5 connection UI | in-progress | [design](002-mt5-connection-ui/design.md), [plan](002-mt5-connection-ui/plan.md) | `specs/002-mt5-ea-bridge-sync/` |
+| 002 | MT5 connection UI | done | [design](002-mt5-connection-ui/design.md), [plan](002-mt5-connection-ui/plan.md) | `specs/002-mt5-ea-bridge-sync/` |
 | 003 | Strategies, backtests, paper/live UI | done | [design](003-strategies-ui/design.md), [plan](003-strategies-ui/plan.md) | `specs/003-strategy-backtest-live/` |
 | 004 | AI journal UI | draft | [design](004-ai-journal-ui/design.md) | `specs/004-ai-journal/` |
+| 005 | EA distribution, MQL5 Market and selling | draft | none (backend/MQL5 only) | `specs/005-ea-distribution-and-market/` |
+| 006 | ML Strategy Lab & ONNX Export UI | draft | [design](006-ml-lab-ui/design.md) | `specs/006-ml-strategy-lab/` |
+| 007 | Long-Term Investing, Sentiment & Multi-Agent Research UI | draft | [design](007-investing-research-ui/design.md) | `specs/007-long-term-investing-and-agents/` |
+| 008 | Isolated AI & Quant Experimentation Lab (`trading-ai-lab`) | draft | none (sibling lab workspace) | `specs/008-ai-experimentation-lab/` |
+| 009 | Observability & Activity Audit UI | draft | [design](009-observability-ui/design.md) | `specs/009-observability-and-audit-trail/` |
+| 010 | Backtest Rigor & Lazy Trade Inspector UI | draft | [design](010-backtest-inspector-ui/design.md) | `specs/010-backtest-rigor-and-trade-inspector/` |
+| 011 | Contextual Help, Tooltips & Interactive Tutorials UI | draft | [design](011-contextual-help-ui/design.md) | `specs/011-contextual-help-and-tutorials/` |
+| 012 | History-to-Strategy Draft & Counterfactual Replay UI | draft | [design](012-history-strategy-draft-ui/design.md) | `specs/012-history-strategy-draft-and-replay/` |
+| 013 | Hybrid AI Strategies & Benchmark Suite UI | draft | [design](013-hybrid-ai-strategies-ui/design.md) | `specs/013-hybrid-ai-strategies-and-benchmarking/` |

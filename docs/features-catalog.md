@@ -11,4 +11,8 @@ Status: `active` · `in-progress` · `planned`.
 | `mt5-connection` | EA bridge for every user: ingest tokens (shown once, revoke), EA download, setup guide (Allow WebRequest), bridge accounts with connected / last seen / last deal. Legacy: link/sync/unlink the open MT5 terminal (admin only) | active | `mt5-bridge`, `mt5` | [002](../specs/002-mt5-connection-ui/design.md) |
 | `market` | Real candles for the trade chart ("No market data" when unavailable) | active | `mt5` | [001](../specs/001-feature-migration/design.md) |
 | `strategies` | Strategies catalog & versioning, causal backtester UI, paper/live execution workspace, immutable `Mandate` modal, SHA-256 ledger, global header `HALT` kill switch | active | `strategies`, `backtester`, `execution` | [003](../specs/003-strategies-ui/design.md) |
-| `ai-journal` | Journal entries, AI annotations, API/MCP tokens | planned | `journal`, `journal-ai`, `auth` | [004](../specs/004-ai-journal-ui/design.md) |
+| `ai-journal` | Journal entries, grounded AI annotations, behavioral-leak flags, API/MCP tokens | planned | `journal`, `journal-ai`, `analytics`, `auth` | [004](../specs/004-ai-journal-ui/design.md) |
+| `audit` | Activity / security audit log (`/activity`) and visible Trace ID correlation banners | planned | `audit` | [009](../specs/009-observability-ui/design.md) |
+| `help` | Reusable contextual help tooltips (`AppHelpTooltip`), glossary drawer, and step-by-step product tours | planned | — (frontend v1, `localStorage`) | [011](../specs/011-contextual-help-ui/design.md) |
+| `ml-lab` | Meta-labeling runs, SHAP stability, drift/TTL monitoring, ONNX EA export | planned | `ml-lab`, `strategies`, `backtester` | [006](../specs/006-ml-lab-ui/design.md) |
+| `investing-research` | Fundamental snapshots, FinBERT sentiment, multi-agent Bull/Bear theses, portfolio optimizer | planned | `market-intel`, `research-agents`, `execution` | [007](../specs/007-investing-research-ui/design.md) |

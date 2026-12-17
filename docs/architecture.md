@@ -15,7 +15,7 @@ flowchart LR
   client --> gw[Backend gateway /api/v1/&lt;service&gt;]
 ```
 
-Features: `auth`, `journal`, `analytics`, `mt5-connection`, `market`, `strategies` (active); `ai-journal` (planned).
+Features: `auth`, `journal`, `analytics`, `mt5-connection`, `market`, `strategies` (active); `ai-journal`, `ml-lab`, `investing-research`, `audit`, `help` (planned).
 See [features-catalog.md](features-catalog.md).
 
 ## Current state

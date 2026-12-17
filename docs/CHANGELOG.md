@@ -11,6 +11,9 @@
 - MT5 connection: failed syncs refresh the account status; the admin view loads reactively; link/sync/unlink are guarded against double runs.
 - Vitest is now real (`npx vitest run`); `npx nuxi typecheck` is clean for app code.
 
+### Added (Specs & Research)
+- Drafted frontend specs `005`–`013`, enriched `004`, locked recommended decisions in `009`–`012`, marked `002` & `003` as `done`, and updated `docs/features-catalog.md`.
+
 ### Added (Spec 003)
 - `features/strategies` and `/strategies` page + sidebar navigation item:
   - Curated strategy catalog (`ema_atr_trend`, `rsi_mean_reversion`) & versioned user strategies (`/api/v1/strategies` -> `8006`).
