@@ -14,14 +14,17 @@
       {{ t('strategies.execution.mismatch_banner') }}
     </div>
 
-    <div class="dub-card p-5 space-y-4">
+    <div data-help-id="strategies-execution" class="dub-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
           {{ t('strategies.execution.title') }}
         </h2>
-        <AppBadge v-if="capabilities" variant="info" size="xs">
-          {{ capabilities.broker }} · hedging={{ capabilities.closeByTicketRequired }}
-        </AppBadge>
+        <div v-if="capabilities" class="flex items-center gap-1.5">
+          <AppBadge variant="info" size="xs">
+            {{ capabilities.broker }} · hedging={{ capabilities.closeByTicketRequired }}
+          </AppBadge>
+          <AppHelpTooltip v-bind="getTooltipProps('hedging_ticket')" @learn-more="openGlossary" />
+        </div>
       </div>
 
       <form class="grid grid-cols-1 md:grid-cols-6 gap-3" @submit.prevent="submitCreate">
@@ -147,6 +150,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
+import { useContextualHelp } from '~/features/help'
 import { deploymentStatusVariant } from '../composables/strategyView'
 import { isPromotionEligible } from '../stores/strategies'
 import MandateConfirmModal from './MandateConfirmModal.vue'
@@ -182,6 +186,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const botName = ref('')
 const strategyId = ref('')
 const symbol = ref('EURUSD')

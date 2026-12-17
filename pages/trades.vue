@@ -9,6 +9,7 @@
         <AppButton size="sm">{{ t('actions.upload') }}</AppButton>
       </NuxtLink>
     </div>
+    <HelpFirstVisitBanner route-key="journal" />
     <TradesPanel />
   </div>
 </template>

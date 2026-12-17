@@ -1,6 +1,6 @@
 # 011 — Contextual Help, Tooltips & Interactive Tutorials UI (frontend design)
 
-- **Status:** draft
+- **Status:** done
 - **Date:** 2026-12-17
 - **Backend (source of truth):** `Trading-bot-backend/specs/011-contextual-help-and-tutorials/design.md`
 

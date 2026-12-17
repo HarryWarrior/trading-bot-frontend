@@ -17,6 +17,6 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 008 | Isolated AI & Quant Experimentation Lab (`trading-ai-lab`) | draft | none (sibling lab workspace) | `specs/008-ai-experimentation-lab/` |
 | 009 | Observability & Activity Audit UI | done | [design](009-observability-ui/design.md), [plan](009-observability-ui/plan.md) | `specs/009-observability-and-audit-trail/` |
 | 010 | Backtest Rigor & Lazy Trade Inspector UI | draft | [design](010-backtest-inspector-ui/design.md) | `specs/010-backtest-rigor-and-trade-inspector/` |
-| 011 | Contextual Help, Tooltips & Interactive Tutorials UI | draft | [design](011-contextual-help-ui/design.md) | `specs/011-contextual-help-and-tutorials/` |
+| 011 | Contextual Help, Tooltips & Interactive Tutorials UI | done | [design](011-contextual-help-ui/design.md), [plan](011-contextual-help-ui/plan.md) | `specs/011-contextual-help-and-tutorials/` |
 | 012 | History-to-Strategy Draft & Counterfactual Replay UI | draft | [design](012-history-strategy-draft-ui/design.md) | `specs/012-history-strategy-draft-and-replay/` |
 | 013 | Hybrid AI Strategies & Benchmark Suite UI | draft | [design](013-hybrid-ai-strategies-ui/design.md) | `specs/013-hybrid-ai-strategies-and-benchmarking/` |

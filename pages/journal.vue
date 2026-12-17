@@ -9,6 +9,7 @@
         <AppButton variant="secondary" size="sm">{{ t('nav.upload') }}</AppButton>
       </NuxtLink>
     </header>
+    <HelpFirstVisitBanner route-key="analytics" />
     <AnalyticsDashboard />
   </div>
 </template>

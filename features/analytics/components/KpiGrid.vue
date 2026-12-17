@@ -10,7 +10,14 @@
       :value-class="toneClass(kpi.tone)"
     >
       <template #badge>
-        <span :class="toneClass(kpi.tone)" class="text-xs font-semibold">{{ kpi.tone === 'positive' ? '▲' : kpi.tone === 'negative' ? '▼' : '' }}</span>
+        <div class="flex items-center gap-1.5">
+          <span :class="toneClass(kpi.tone)" class="text-xs font-semibold">{{ kpi.tone === 'positive' ? '▲' : kpi.tone === 'negative' ? '▼' : '' }}</span>
+          <AppHelpTooltip
+            v-if="kpiTopicId(kpi.key)"
+            v-bind="getTooltipProps(kpiTopicId(kpi.key))"
+            @learn-more="openGlossary"
+          />
+        </div>
       </template>
     </AppMetricCard>
   </section>
@@ -20,12 +27,22 @@
 import { computed } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import AppMetricCard from '~/components/Common/AppMetricCard.vue'
+import AppHelpTooltip from '~/components/Common/AppHelpTooltip.vue'
+import { useContextualHelp } from '~/features/help'
 import { buildKpis } from '../composables/kpi'
 import type { Kpi, KpiTone, Summary } from '../types'
 
 const props = defineProps<{ summary: Summary }>()
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const kpis = computed(() => buildKpis(props.summary))
+
+const kpiTopicId = (key: string) => {
+  if (key === 'profit_factor') return 'profit_factor'
+  if (key === 'max_drawdown') return 'max_drawdown'
+  if (key === 'payoff_ratio') return 'r_multiple'
+  return null
+}
 
 const subtitle = (kpi: Kpi) => (kpi.key === 'win_streak' ? `${kpi.subtitle} ${t('analytics.kpi.loss_streak')}` : kpi.subtitle)
 const toneClass = (tone: KpiTone) =>

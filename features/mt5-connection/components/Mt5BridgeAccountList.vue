@@ -1,7 +1,10 @@
 <template>
-  <section class="space-y-3">
+  <section data-help-id="mt5-accounts-status" class="space-y-3">
     <div class="flex items-center justify-between gap-3">
-      <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.accounts.title') }}</h3>
+      <div class="flex items-center gap-1.5">
+        <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.accounts.title') }}</h3>
+        <AppHelpTooltip v-bind="getTooltipProps('ea_heartbeat')" @learn-more="openGlossary" />
+      </div>
       <AppButton size="sm" variant="subtle" :loading="accountsLoading" @click="loadAccounts()">
         <template #startIcon><RefreshCw class="w-4 h-4" /></template>
         {{ t('mt5b.accounts.refresh') }}
@@ -66,11 +69,13 @@
 <script setup lang="ts">
 import { PlugZap, RefreshCw } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
+import { useContextualHelp } from '~/features/help'
 import { bridgeErrorKey, bridgeStatusBadge } from '../composables/bridgeView'
 import { formatStatusMoney, formatStatusTime } from '../composables/mt5View'
 import { useMt5Bridge } from '../composables/useMt5Bridge'
 import Mt5BridgeSetupSteps from './Mt5BridgeSetupSteps.vue'
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const { accounts, accountsLoading, accountsError, accountsErrorStatus, accountsErrorRequestId, loadAccounts } = useMt5Bridge()
 </script>

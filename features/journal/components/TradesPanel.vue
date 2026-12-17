@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4">
-    <form class="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end" @submit.prevent="applyNow">
+    <form data-help-id="journal-filters" class="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end" @submit.prevent="applyNow">
       <AppInput v-model="symbol" :label="t('journal.trades.symbol')" placeholder="EURUSD" />
       <label class="block">
         <span class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">{{ t('journal.trades.outcome') }}</span>
@@ -48,7 +48,25 @@
     />
 
     <template v-else>
-      <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800" :class="{ 'opacity-60': loading }">
+      <div class="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <span class="inline-flex items-center gap-1">
+          Round-Trip
+          <AppHelpTooltip v-bind="getTooltipProps('round_trip')" @learn-more="openGlossary" />
+        </span>
+        <span class="inline-flex items-center gap-1">
+          R-Multiple
+          <AppHelpTooltip v-bind="getTooltipProps('r_multiple')" @learn-more="openGlossary" />
+        </span>
+        <span class="inline-flex items-center gap-1">
+          Behavioral Leaks
+          <AppHelpTooltip v-bind="getTooltipProps('behavioral_leaks')" @learn-more="openGlossary" />
+        </span>
+        <span class="inline-flex items-center gap-1">
+          Evidence Grounding
+          <AppHelpTooltip v-bind="getTooltipProps('evidence_grounding')" @learn-more="openGlossary" />
+        </span>
+      </div>
+      <div data-help-id="journal-table" class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800" :class="{ 'opacity-60': loading }">
         <table class="w-full text-sm">
           <thead class="bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-500 text-left">
             <tr>
@@ -75,12 +93,14 @@
           </tbody>
         </table>
       </div>
-      <AppPagination
-        :current-page="page"
-        :page-size="pageSize"
-        :total-items="pagination?.totalItems ?? 0"
-        @change="onPageChange"
-      />
+      <div data-help-id="journal-pagination">
+        <AppPagination
+          :current-page="page"
+          :page-size="pageSize"
+          :total-items="pagination?.totalItems ?? 0"
+          @change="onPageChange"
+        />
+      </div>
     </template>
   </div>
 </template>
@@ -94,12 +114,15 @@ import AppSkeleton from '~/components/Common/AppSkeleton.vue'
 import AppEmptyState from '~/components/Common/AppEmptyState.vue'
 import AppErrorBanner from '~/components/Common/AppErrorBanner.vue'
 import AppPagination from '~/components/Common/AppPagination.vue'
+import AppHelpTooltip from '~/components/Common/AppHelpTooltip.vue'
 import AccountSelector from './AccountSelector.vue'
+import { useContextualHelp } from '~/features/help'
 import { useJournalTrades } from '../composables/useJournal'
 import { formatMoney, isUploadAccount, pnlClass } from '../composables/format'
 import type { TradeOutcome, TradeSortBy } from '../types'
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const {
   trades, pagination, filters, page, pageSize, sortBy, sortDir, loading, error, errorStatus, errorRequestId, loaded, hasFilters, rangeError,
   load, setFilters, resetFilters, setPage, setPageSize, setSort,

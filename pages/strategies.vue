@@ -16,6 +16,8 @@
       </div>
     </header>
 
+    <HelpFirstVisitBanner route-key="strategies" />
+
     <AppErrorBanner
       v-if="errorCode"
       :message="strategyBannerMessage"
@@ -26,7 +28,7 @@
       @dismiss="clearError"
     />
 
-    <div class="flex flex-wrap gap-2">
+    <div data-help-id="strategies-tabs" class="flex flex-wrap gap-2">
       <AppButton
         :variant="activeTab === 'catalog' ? 'primary' : 'secondary'"
         size="sm"

@@ -23,6 +23,14 @@
   - Added `GET /api/v1/audit/events` adapter (`auditApi.ts`), Pinia store (`useAuditStore`, `resetUserStatePlugin`-compatible), `useAuditEvents` composable, `AuditEventTable.vue` (300ms debounced search/action filters, outcome/service/date-range filters, `AppBadge`, sanitized Client/IP summary, copyable `requestId` chip, `AppSkeleton`, `AppEmptyState`, `AppErrorBanner`, `AppPagination`, manual refresh), and full EN/ES i18n parity.
   - Added `/activity` route (`pages/activity.vue`), links in `AppHeader` user menu and `AppSidebar` footer, and `/api/v1/audit` devProxy (`NUXT_AUDIT_URL`, default `http://localhost:8010`).
 
+### Added (Spec 011)
+- `components/Common/AppHelpTooltip.vue` accessible contextual tooltip/popover primitive (zero `features/` imports, no `v-html`, keyboard `Enter`/`Space`/`Escape`, hover + click/tap, outside-click dismiss, `z-[80]`, `@learn-more` emit).
+- `features/help/` contextual help module:
+  - Bilingual (`en` / `es`) glossary (`data/glossary.ts`) covering all 23 strategy, MT5 bridge, analytics, and journal terms with formulas, examples, and "Why it matters" callouts.
+  - Bilingual interactive walkthrough tours (`data/tours.ts`) for `strategies` (`/strategies`), `mt5` (`/mt5`), `analytics` (`/journal`, `/analytics`), and `journal` (`/trades`) with `resolveTourRouteKey()` and graceful fallback when DOM anchors are unmounted.
+  - `HelpGlossaryDrawer.vue` (300ms debounced search, category tabs, `Escape` close), `HelpTutorialTour.vue` (`1 / N` stepper, Next/Previous/Skip/Restart), `HelpFirstVisitBanner.vue`, and `HelpHeaderTrigger.vue` (`?` menu in `AppHeader` `#actions` via `layouts/default.vue`).
+  - `useHelpStore` + `localStorageHelpPersistence` (`tb.help.v1`) with `resetUserStatePlugin` support and safe missing-topic fallbacks.
+
 ### Added (Spec 003)
 - `features/strategies` and `/strategies` page + sidebar navigation item:
   - Curated strategy catalog (`ema_atr_trend`, `rsi_mean_reversion`) & versioned user strategies (`/api/v1/strategies` -> `8006`).
