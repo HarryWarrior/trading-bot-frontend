@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <div class="max-w-xs">
+    <div data-help-id="analytics-account-filter" class="max-w-xs">
       <AccountSelector :model-value="accountRef" :label="t('journal.accounts.label')" @update:model-value="onAccount" />
     </div>
 
@@ -28,9 +28,14 @@
     </AppEmptyState>
 
     <template v-else-if="summary">
-      <KpiGrid :summary="summary" />
-      <section class="dub-card p-6 space-y-4">
-        <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('analytics.equity.title') }}</h2>
+      <div data-help-id="analytics-kpis">
+        <KpiGrid :summary="summary" />
+      </div>
+      <section data-help-id="analytics-equity" class="dub-card p-6 space-y-4">
+        <div class="flex items-center gap-1.5">
+          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('analytics.equity.title') }}</h2>
+          <AppHelpTooltip v-bind="getTooltipProps('max_drawdown')" @learn-more="openGlossary" />
+        </div>
         <EquityCurve :points="equity" :summary="summary" />
       </section>
       <section class="dub-card p-6 space-y-4">
@@ -42,8 +47,11 @@
           <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('analytics.symbols.title') }}</h2>
           <SymbolTable :symbols="bySymbol" />
         </section>
-        <section class="dub-card p-6 space-y-4">
-          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('analytics.hourly.title') }}</h2>
+        <section data-help-id="analytics-hourly" class="dub-card p-6 space-y-4">
+          <div class="flex items-center gap-1.5">
+            <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('analytics.hourly.title') }}</h2>
+            <AppHelpTooltip v-bind="getTooltipProps('hourly_edge')" @learn-more="openGlossary" />
+          </div>
           <HourlyBars :hours="hourly" />
         </section>
       </div>
@@ -62,7 +70,9 @@ import { useI18n } from '~/composables/useI18n'
 import AppSkeleton from '~/components/Common/AppSkeleton.vue'
 import AppButton from '~/components/Common/AppButton.vue'
 import AppEmptyState from '~/components/Common/AppEmptyState.vue'
+import AppHelpTooltip from '~/components/Common/AppHelpTooltip.vue'
 import { AccountSelector } from '~/features/journal'
+import { useContextualHelp } from '~/features/help'
 import { useAnalyticsDashboardStore } from '../stores/analyticsDashboard'
 import { useRecentTradesStore } from '../stores/recentTrades'
 import KpiGrid from './KpiGrid.vue'
@@ -73,6 +83,7 @@ import HourlyBars from './HourlyBars.vue'
 import RecentTrades from './RecentTrades.vue'
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const store = useAnalyticsDashboardStore()
 const recent = useRecentTradesStore()
 const { summary, equity, daily, bySymbol, hourly, loading, error, isEmpty } = storeToRefs(store)

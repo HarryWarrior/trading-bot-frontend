@@ -1,7 +1,10 @@
 <template>
-  <section class="dub-card p-6 space-y-4">
+  <section data-help-id="mt5-ingest-token" class="dub-card p-6 space-y-4">
     <div>
-      <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.tokens.title') }}</h3>
+      <div class="flex items-center gap-1.5">
+        <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.tokens.title') }}</h3>
+        <AppHelpTooltip v-bind="getTooltipProps('ingest_token')" @learn-more="openGlossary" />
+      </div>
       <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">{{ t('mt5b.tokens.help') }}</p>
     </div>
 
@@ -75,12 +78,14 @@
 import { ref } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
+import { useContextualHelp } from '~/features/help'
 import { bridgeErrorKey } from '../composables/bridgeView'
 import { formatStatusTime } from '../composables/mt5View'
 import { useMt5Bridge } from '../composables/useMt5Bridge'
 import Mt5BridgeTokenModal from './Mt5BridgeTokenModal.vue'
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const { tokens, tokensLoading, tokensLoadError, tokenError, creating, revokingId, loadTokens, createToken, revokeToken } = useMt5Bridge()
 const name = ref('')
 const toRevoke = ref<string | null>(null)

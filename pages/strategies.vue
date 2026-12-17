@@ -16,6 +16,8 @@
       </div>
     </header>
 
+    <HelpFirstVisitBanner route-key="strategies" />
+
     <div
       v-if="errorCode"
       class="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 p-4 flex items-center justify-between text-xs text-rose-800 dark:text-rose-200"
@@ -24,7 +26,7 @@
       <AppButton size="xs" variant="subtle" @click="clearError">{{ t('actions.close') }}</AppButton>
     </div>
 
-    <div class="flex flex-wrap gap-2">
+    <div data-help-id="strategies-tabs" class="flex flex-wrap gap-2">
       <AppButton
         :variant="activeTab === 'catalog' ? 'primary' : 'secondary'"
         size="sm"

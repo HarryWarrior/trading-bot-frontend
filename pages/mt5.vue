@@ -5,6 +5,7 @@
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{ t('mt5b.title') }}</h1>
         <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">{{ t('mt5b.subtitle') }}</p>
       </div>
+      <HelpFirstVisitBanner route-key="mt5" />
       <Mt5BridgePanel />
     </section>
 

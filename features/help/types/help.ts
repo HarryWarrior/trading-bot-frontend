@@ -1,0 +1,76 @@
+export type HelpLocale = 'en' | 'es'
+
+export interface HelpLocaleCopy {
+  en: string
+  es: string
+}
+
+export type HelpTopicCategory = 'strategies' | 'mt5' | 'analytics' | 'journal'
+
+export type TourRouteKey = 'strategies' | 'mt5' | 'analytics' | 'journal'
+
+export type HelpTopicId =
+  | 'sl_mode'
+  | 'target_rr'
+  | 'be_trigger_r'
+  | 'trail_mode'
+  | 'max_spread_to_sl_ratio'
+  | 'is_oos_split'
+  | 'embargo_bars'
+  | 'expectancy_r'
+  | 'sqn'
+  | 'quantifiability_score'
+  | 'in_sample_bias'
+  | 'ingest_token'
+  | 'allow_webrequest'
+  | 'ea_heartbeat'
+  | 'hedging_ticket'
+  | 'profit_factor'
+  | 'max_drawdown'
+  | 'sharpe_sortino'
+  | 'hourly_edge'
+  | 'round_trip'
+  | 'r_multiple'
+  | 'behavioral_leaks'
+  | 'evidence_grounding'
+
+export interface HelpTopicEntry {
+  id: HelpTopicId
+  category: HelpTopicCategory
+  title: HelpLocaleCopy
+  summary: HelpLocaleCopy
+  whyItMatters: HelpLocaleCopy
+  formula?: HelpLocaleCopy
+  example?: HelpLocaleCopy
+}
+
+export interface LocalizedHelpTopic {
+  id: HelpTopicId | string
+  category: HelpTopicCategory | 'general'
+  title: string
+  summary: string
+  whyItMatters: string
+  formula?: string
+  example?: string
+  isFallback?: boolean
+}
+
+export interface TutorialStep {
+  id: string
+  targetSelector: string
+  title: HelpLocaleCopy
+  body: HelpLocaleCopy
+  topicId?: HelpTopicId
+}
+
+export interface HelpTourDefinition {
+  routeKey: TourRouteKey
+  title: HelpLocaleCopy
+  description: HelpLocaleCopy
+  steps: TutorialStep[]
+}
+
+export interface PersistedHelpState {
+  completedTours: TourRouteKey[]
+  dismissedBanners: TourRouteKey[]
+}

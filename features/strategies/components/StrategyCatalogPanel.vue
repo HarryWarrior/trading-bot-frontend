@@ -1,16 +1,33 @@
 <template>
   <div class="space-y-6">
-    <div class="dub-card p-5 space-y-4">
+    <div data-help-id="strategies-catalog" class="dub-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            {{ t('strategies.catalog.title') }}
-          </h2>
+          <div class="flex items-center gap-1.5">
+            <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              {{ t('strategies.catalog.title') }}
+            </h2>
+            <AppHelpTooltip v-bind="getTooltipProps('quantifiability_score')" @learn-more="openGlossary" />
+          </div>
           <p class="text-xs text-zinc-500 dark:text-zinc-400">
             {{ t('strategies.catalog.causality_note') }}
           </p>
         </div>
-        <AppBadge variant="info" size="xs">{{ catalog.length }} templates</AppBadge>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span>SL</span>
+            <AppHelpTooltip v-bind="getTooltipProps('sl_mode')" @learn-more="openGlossary" />
+            <span>· R:R</span>
+            <AppHelpTooltip v-bind="getTooltipProps('target_rr')" @learn-more="openGlossary" />
+            <span>· BE</span>
+            <AppHelpTooltip v-bind="getTooltipProps('be_trigger_r')" @learn-more="openGlossary" />
+            <span>· Trail</span>
+            <AppHelpTooltip v-bind="getTooltipProps('trail_mode')" @learn-more="openGlossary" />
+            <span>· Spread</span>
+            <AppHelpTooltip v-bind="getTooltipProps('max_spread_to_sl_ratio')" @learn-more="openGlossary" />
+          </div>
+          <AppBadge variant="info" size="xs">{{ catalog.length }} templates</AppBadge>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -86,6 +103,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
+import { useContextualHelp } from '~/features/help'
 import type { StrategyTemplate, UserStrategy } from '../types'
 
 const props = defineProps<{
@@ -101,6 +119,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const selectedTemplateKey = ref('ema_atr_trend')
 const strategyName = ref('')
 const paramValues = ref<Record<string, number>>({})

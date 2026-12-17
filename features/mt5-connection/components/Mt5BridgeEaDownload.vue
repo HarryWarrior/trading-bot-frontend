@@ -1,5 +1,5 @@
 <template>
-  <section class="dub-card p-6 space-y-3">
+  <section data-help-id="mt5-ea-download" class="dub-card p-6 space-y-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.ea.title') }}</h3>

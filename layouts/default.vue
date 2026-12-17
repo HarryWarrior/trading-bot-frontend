@@ -9,6 +9,7 @@
         @sign-out="handleSignOut"
       >
         <template #actions>
+          <HelpHeaderTrigger />
           <GlobalKillSwitchControl />
         </template>
       </AppHeader>
@@ -18,6 +19,8 @@
           <slot />
         </main>
       </div>
+      <HelpGlossaryDrawer />
+      <HelpTutorialTour />
     </template>
     <div v-else class="flex-1 flex items-center justify-center text-sm text-zinc-500">
       {{ t('auth.session.loading') }}

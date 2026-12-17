@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { mt5Messages } from '~/features/mt5-connection/composables/messages'
 import { analyticsMessages } from '~/features/analytics/composables/messages'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
+import { helpMessages } from '~/features/help/composables/messages'
 
 export type Locale = 'en' | 'es'
 
@@ -14,6 +15,7 @@ export const useI18nStore = defineStore('i18n', () => {
       ...mt5Messages.en,
       ...analyticsMessages.en,
       ...strategiesMessages.en,
+      ...helpMessages.en,
       // General Navigation & Hero
       'app.title': 'Trading Bot Analytics',
       'app.subtitle': 'Professional portfolio intelligence and quantitative trade analytics',
@@ -208,6 +210,7 @@ export const useI18nStore = defineStore('i18n', () => {
       ...mt5Messages.es,
       ...analyticsMessages.es,
       ...strategiesMessages.es,
+      ...helpMessages.es,
       // General Navigation & Hero
       'app.title': 'Trading Bot Analytics',
       'app.subtitle': 'Inteligencia de portafolio profesional y análisis cuantitativo de trading',

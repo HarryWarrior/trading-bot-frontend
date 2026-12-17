@@ -1,10 +1,15 @@
 <template>
   <div class="space-y-6">
-    <div class="dub-card p-5 space-y-4">
+    <div data-help-id="strategies-backtest" class="dub-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          {{ t('strategies.backtest.title') }}
-        </h2>
+        <div class="flex items-center gap-1.5">
+          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            {{ t('strategies.backtest.title') }}
+          </h2>
+          <AppHelpTooltip v-bind="getTooltipProps('in_sample_bias')" @learn-more="openGlossary" />
+          <AppHelpTooltip v-bind="getTooltipProps('is_oos_split')" @learn-more="openGlossary" />
+          <AppHelpTooltip v-bind="getTooltipProps('embargo_bars')" @learn-more="openGlossary" />
+        </div>
         <span class="text-xs text-zinc-500 dark:text-zinc-400">
           {{ candleSymbols.length }} candle sets stored
         </span>
@@ -189,16 +194,40 @@
         <p>{{ selectedRun.errorMessage || t('strategies.errors.generic') }}</p>
       </div>
 
-      <div v-if="selectedRun.metrics" class="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <AppMetricCard :title="t('strategies.backtest.net_profit')" :value="selectedRun.metrics.netProfit.toFixed(2)" />
-        <AppMetricCard :title="t('strategies.backtest.sharpe')" :value="selectedRun.metrics.sharpeRatio.toFixed(2)" />
-        <AppMetricCard :title="t('strategies.backtest.sortino')" :value="selectedRun.metrics.sortinoRatio.toFixed(2)" />
-        <AppMetricCard :title="t('strategies.backtest.max_dd')" :value="`${selectedRun.metrics.maxDrawdownPct.toFixed(2)}%`" />
-        <AppMetricCard
-          :title="t('strategies.backtest.profit_factor')"
-          :value="selectedRun.metrics.profitFactor === null ? '—' : selectedRun.metrics.profitFactor.toFixed(2)"
-        />
-        <AppMetricCard :title="t('strategies.backtest.ulcer')" :value="selectedRun.metrics.ulcerIndex.toFixed(2)" />
+      <div v-if="selectedRun.metrics" class="space-y-2">
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span class="inline-flex items-center gap-1">
+            {{ t('strategies.backtest.sharpe') }} / {{ t('strategies.backtest.sortino') }}
+            <AppHelpTooltip v-bind="getTooltipProps('sharpe_sortino')" @learn-more="openGlossary" />
+          </span>
+          <span class="inline-flex items-center gap-1">
+            {{ t('strategies.backtest.profit_factor') }}
+            <AppHelpTooltip v-bind="getTooltipProps('profit_factor')" @learn-more="openGlossary" />
+          </span>
+          <span class="inline-flex items-center gap-1">
+            {{ t('strategies.backtest.max_dd') }}
+            <AppHelpTooltip v-bind="getTooltipProps('max_drawdown')" @learn-more="openGlossary" />
+          </span>
+          <span class="inline-flex items-center gap-1">
+            Expectancy (R)
+            <AppHelpTooltip v-bind="getTooltipProps('expectancy_r')" @learn-more="openGlossary" />
+          </span>
+          <span class="inline-flex items-center gap-1">
+            SQN
+            <AppHelpTooltip v-bind="getTooltipProps('sqn')" @learn-more="openGlossary" />
+          </span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+          <AppMetricCard :title="t('strategies.backtest.net_profit')" :value="selectedRun.metrics.netProfit.toFixed(2)" />
+          <AppMetricCard :title="t('strategies.backtest.sharpe')" :value="selectedRun.metrics.sharpeRatio.toFixed(2)" />
+          <AppMetricCard :title="t('strategies.backtest.sortino')" :value="selectedRun.metrics.sortinoRatio.toFixed(2)" />
+          <AppMetricCard :title="t('strategies.backtest.max_dd')" :value="`${selectedRun.metrics.maxDrawdownPct.toFixed(2)}%`" />
+          <AppMetricCard
+            :title="t('strategies.backtest.profit_factor')"
+            :value="selectedRun.metrics.profitFactor === null ? '—' : selectedRun.metrics.profitFactor.toFixed(2)"
+          />
+          <AppMetricCard :title="t('strategies.backtest.ulcer')" :value="selectedRun.metrics.ulcerIndex.toFixed(2)" />
+        </div>
       </div>
 
       <div v-if="selectedRun.equityCurve.length > 0">
@@ -267,6 +296,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
+import { useContextualHelp } from '~/features/help'
 import {
   BACKTEST_DATE_PRESETS,
   computeBacktestDatePreset,
@@ -312,6 +342,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { getTooltipProps, openGlossary } = useContextualHelp()
 const selectedStrategyId = ref('')
 const symbol = ref('EURUSD')
 const timeframe = ref('M15')
