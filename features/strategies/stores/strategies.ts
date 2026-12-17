@@ -11,6 +11,7 @@ import type {
   BookMismatch,
   BrokerCapabilities,
   CandleSymbolInfo,
+  CandleSyncJob,
   ClampEvent,
   Deployment,
   ExecutionEvent,
@@ -19,6 +20,14 @@ import type {
   StrategyVersion,
   UserStrategy,
 } from '../types'
+
+const ACTIVE_RUN_STATUSES = new Set(['pending', 'queued', 'running'])
+const POLL_INTERVAL_MS = 800
+const MAX_POLL_TICKS = 120
+const CANDLE_SYNC_POLL_INTERVAL_MS = 1500
+const MAX_CANDLE_SYNC_POLL_TICKS = 45
+
+const isActiveRunStatus = (status: string): boolean => ACTIVE_RUN_STATUSES.has(status)
 
 export const isPromotionEligible = (dep: Deployment): boolean =>
   dep.paperTradesCount >= dep.minPaperTrades && !dep.hasUnresolvedMismatch
@@ -46,12 +55,50 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const capabilities = ref<BrokerCapabilities | null>(null)
   const loadingWorkspace = ref(false)
   const runningAction = ref(false)
+  const syncingCandles = ref(false)
+  const candleSyncMessage = ref<string | null>(null)
   const errorCode = ref<string | null>(null)
   const errorMessage = ref<string | null>(null)
+
+  let pollTimer: ReturnType<typeof setTimeout> | null = null
+  let activePollRunId: string | null = null
+  let pollToken = 0
+  let syncPollTimer: ReturnType<typeof setTimeout> | null = null
+  let activeSyncCommandId: string | null = null
+  let syncPollToken = 0
 
   const clearError = () => {
     errorCode.value = null
     errorMessage.value = null
+  }
+
+  const stopCandleSyncPolling = () => {
+    syncPollToken += 1
+    activeSyncCommandId = null
+    if (syncPollTimer !== null) {
+      clearTimeout(syncPollTimer)
+      syncPollTimer = null
+    }
+    syncingCandles.value = false
+  }
+
+  const stopBacktestPolling = () => {
+    pollToken += 1
+    activePollRunId = null
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer)
+      pollTimer = null
+    }
+    stopCandleSyncPolling()
+  }
+
+  const upsertRun = (run: BacktestRunSummary) => {
+    const idx = runs.value.findIndex((r) => r.id === run.id)
+    if (idx >= 0) {
+      runs.value = runs.value.map((r, i) => (i === idx ? run : r))
+    } else {
+      runs.value = [run, ...runs.value]
+    }
   }
 
   const recordError = (err: unknown) => {
@@ -149,6 +196,178 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const formatSyncDoneMessage = (job: CandleSyncJob): string => {
+    const msg = job.message?.trim()
+    if (msg && msg.toLowerCase() !== 'ok') return msg
+    return `Synced ${job.symbol} ${job.timeframe} candles from MT5.`
+  }
+
+  const syncCandlesFromMt5 = async (payload: {
+    symbol: string
+    timeframe: string
+    startDate: string
+    endDate: string
+    accountRef?: string | null
+  }): Promise<CandleSyncJob | null> => {
+    stopCandleSyncPolling()
+    const myToken = ++syncPollToken
+    syncingCandles.value = true
+    candleSyncMessage.value = null
+    clearError()
+
+    try {
+      const job = await backtesterApi.syncCandles(payload)
+      if (myToken !== syncPollToken) return null
+
+      if (job.status === 'ACKED_DONE') {
+        const symbols = await backtesterApi.listCandleSymbols()
+        if (myToken !== syncPollToken) return null
+        if (Array.isArray(symbols)) {
+          candleSymbols.value = symbols
+        }
+        candleSyncMessage.value = formatSyncDoneMessage(job)
+        syncingCandles.value = false
+        return job
+      }
+
+      if (job.status === 'ACKED_REJECTED' || job.status === 'EXPIRED') {
+        const msg = job.message || `MT5 candle sync ${job.status.toLowerCase()}.`
+        candleSyncMessage.value = msg
+        recordError(new ApiError(`CANDLE_SYNC_${job.status}`, msg, 400))
+        syncingCandles.value = false
+        return job
+      }
+
+      candleSyncMessage.value =
+        job.message || `Syncing ${job.symbol} ${job.timeframe} historical candles from MT5...`
+      activeSyncCommandId = job.commandId
+      let ticks = 0
+
+      const scheduleNext = () => {
+        if (myToken !== syncPollToken || activeSyncCommandId !== job.commandId) return
+        if (ticks >= MAX_CANDLE_SYNC_POLL_TICKS) {
+          const timeoutMsg = 'MT5 candle sync timed out waiting for EA response.'
+          candleSyncMessage.value = timeoutMsg
+          recordError(new ApiError('CANDLE_SYNC_TIMEOUT', timeoutMsg, 408))
+          stopCandleSyncPolling()
+          return
+        }
+        syncPollTimer = setTimeout(() => {
+          void tick()
+        }, CANDLE_SYNC_POLL_INTERVAL_MS)
+      }
+
+      const tick = async () => {
+        syncPollTimer = null
+        if (myToken !== syncPollToken || activeSyncCommandId !== job.commandId) return
+        ticks += 1
+        try {
+          const status = await backtesterApi.getCandleSyncStatus(job.commandId)
+          if (myToken !== syncPollToken || activeSyncCommandId !== job.commandId) return
+
+          if (status.status === 'ACKED_DONE') {
+            activeSyncCommandId = null
+            const symbols = await backtesterApi.listCandleSymbols()
+            if (myToken !== syncPollToken) return
+            if (Array.isArray(symbols)) {
+              candleSymbols.value = symbols
+            }
+            candleSyncMessage.value = formatSyncDoneMessage(status)
+            syncingCandles.value = false
+            return
+          }
+
+          if (status.status === 'ACKED_REJECTED' || status.status === 'EXPIRED') {
+            const msg = status.message || `MT5 candle sync ${status.status.toLowerCase()}.`
+            candleSyncMessage.value = msg
+            recordError(new ApiError(`CANDLE_SYNC_${status.status}`, msg, 400))
+            stopCandleSyncPolling()
+            return
+          }
+
+          if (status.message) {
+            candleSyncMessage.value = status.message
+          }
+          scheduleNext()
+        } catch (err) {
+          if (myToken !== syncPollToken || activeSyncCommandId !== job.commandId) return
+          const parsed = toError(err)
+          candleSyncMessage.value = parsed.message
+          recordError(err)
+          stopCandleSyncPolling()
+        }
+      }
+
+      scheduleNext()
+      return job
+    } catch (err) {
+      if (myToken !== syncPollToken) return null
+      const parsed = toError(err)
+      candleSyncMessage.value = parsed.message
+      recordError(err)
+      syncingCandles.value = false
+      return null
+    }
+  }
+
+  const pollRunStatus = (runId: string) => {
+    stopBacktestPolling()
+    activePollRunId = runId
+    const myToken = pollToken
+    let ticks = 0
+
+    const scheduleNext = () => {
+      if (myToken !== pollToken || activePollRunId !== runId) return
+      if (ticks >= MAX_POLL_TICKS) {
+        stopBacktestPolling()
+        return
+      }
+      pollTimer = setTimeout(() => {
+        void tick()
+      }, POLL_INTERVAL_MS)
+    }
+
+    const tick = async () => {
+      pollTimer = null
+      if (myToken !== pollToken || activePollRunId !== runId) return
+      ticks += 1
+      try {
+        const detail = await backtesterApi.getRun(runId)
+        if (myToken !== pollToken || activePollRunId !== runId) return
+        selectedRun.value = detail
+        upsertRun(detail)
+
+        if (detail.status === 'completed') {
+          stopBacktestPolling()
+          const [tradesPage, symbols] = await Promise.all([
+            backtesterApi.listRunTrades(runId),
+            backtesterApi.listCandleSymbols(),
+          ])
+          if (selectedRun.value?.id === runId) {
+            selectedRunTrades.value = tradesPage?.items ?? []
+          }
+          if (Array.isArray(symbols)) {
+            candleSymbols.value = symbols
+          }
+          return
+        }
+
+        if (detail.status === 'failed' || !isActiveRunStatus(detail.status)) {
+          stopBacktestPolling()
+          return
+        }
+
+        scheduleNext()
+      } catch (err) {
+        if (myToken !== pollToken || activePollRunId !== runId) return
+        recordError(err)
+        stopBacktestPolling()
+      }
+    }
+
+    scheduleNext()
+  }
+
   const runBacktest = async (payload: {
     strategyId: string
     strategyVersionId?: string | null
@@ -158,16 +377,31 @@ export const useStrategiesStore = defineStore('strategies', () => {
     spreadPoints?: number
     commissionPerLot?: number
     slippagePoints?: number
+    startDate?: string | null
+    endDate?: string | null
   }) => {
+    stopBacktestPolling()
     runningAction.value = true
     clearError()
     try {
       const created = await backtesterApi.createRun(payload)
       const detail = await backtesterApi.getRun(created.id)
-      const tradesPage = await backtesterApi.listRunTrades(created.id)
       selectedRun.value = detail
-      selectedRunTrades.value = tradesPage.items
-      runs.value = [detail, ...runs.value.filter((r) => r.id !== detail.id)]
+      selectedRunTrades.value = []
+      upsertRun(detail)
+
+      if (detail.status === 'completed') {
+        const [tradesPage, symbols] = await Promise.all([
+          backtesterApi.listRunTrades(detail.id),
+          backtesterApi.listCandleSymbols(),
+        ])
+        selectedRunTrades.value = tradesPage?.items ?? []
+        if (Array.isArray(symbols)) {
+          candleSymbols.value = symbols
+        }
+      } else if (isActiveRunStatus(detail.status)) {
+        pollRunStatus(detail.id)
+      }
       return detail
     } catch (err) {
       recordError(err)
@@ -178,19 +412,49 @@ export const useStrategiesStore = defineStore('strategies', () => {
   }
 
   const inspectRun = async (runId: string) => {
+    stopBacktestPolling()
     clearError()
     try {
-      const [detail, tradesPage] = await Promise.all([
-        backtesterApi.getRun(runId),
-        backtesterApi.listRunTrades(runId),
-      ])
+      const detail = await backtesterApi.getRun(runId)
       selectedRun.value = detail
-      selectedRunTrades.value = tradesPage.items
+      upsertRun(detail)
+      if (detail.status === 'completed') {
+        const tradesPage = await backtesterApi.listRunTrades(runId)
+        selectedRunTrades.value = tradesPage?.items ?? []
+      } else {
+        selectedRunTrades.value = []
+        if (isActiveRunStatus(detail.status)) {
+          pollRunStatus(runId)
+        }
+      }
       return detail
     } catch (err) {
       recordError(err)
       return null
     }
+  }
+
+  const reset = () => {
+    stopBacktestPolling()
+    catalog.value = []
+    strategies.value = []
+    selectedStrategy.value = null
+    selectedVersions.value = []
+    candleSymbols.value = []
+    runs.value = []
+    selectedRun.value = null
+    selectedRunTrades.value = []
+    deployments.value = []
+    selectedEvents.value = []
+    chainValid.value = true
+    lastClamps.value = []
+    lastMismatches.value = []
+    capabilities.value = null
+    loadingWorkspace.value = false
+    runningAction.value = false
+    syncingCandles.value = false
+    candleSyncMessage.value = null
+    clearError()
   }
 
   const replaceDeployment = (dep: Deployment) => {
@@ -330,6 +594,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     capabilities,
     loadingWorkspace,
     runningAction,
+    syncingCandles,
+    candleSyncMessage,
     errorCode,
     errorMessage,
     clearError,
@@ -338,8 +604,12 @@ export const useStrategiesStore = defineStore('strategies', () => {
     createStrategy,
     addVersion,
     importCsv,
+    syncCandlesFromMt5,
     runBacktest,
     inspectRun,
+    pollRunStatus,
+    stopBacktestPolling,
+    reset,
     createDeployment,
     startPaper,
     pauseDeployment,

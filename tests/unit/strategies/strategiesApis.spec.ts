@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { strategiesApi, toStrategy, toStrategyTemplate, toStrategyVersion } from '~/features/strategies/api/strategiesApi'
-import { backtesterApi, toBacktestRunDetail, toBacktestTrade } from '~/features/strategies/api/backtesterApi'
+import { backtesterApi, toBacktestRunDetail, toBacktestTrade, toCandleSyncJob } from '~/features/strategies/api/backtesterApi'
 import { executionApi, toCapabilities, toDeployment, toExecutionEvent, toKillSwitchStatus } from '~/features/strategies/api/executionApi'
 
 const fetchMock = vi.fn()
@@ -127,6 +127,119 @@ describe('backtesterApi mappers and HTTP calls', () => {
     const imported = await backtesterApi.importCandlesCsv('EURUSD', 'M15', 'time,open,high,low,close\n...')
     expect(imported.candlesImported).toBe(10)
     expect(fetchMock.mock.calls[0][0]).toBe('/backtester/candles/import')
+  })
+
+  it('formats YYYY-MM-DD startDate/endDate, preserves ISO strings, and omits blank dates in createRun', async () => {
+    const runDto = {
+      id: 'r2',
+      strategy_id: 's1',
+      strategy_version_id: 'v1',
+      template_key: 'ema_atr_trend',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initial_balance: 5000,
+      spread_points: 12,
+      commission_per_lot: 7,
+      slippage_points: 2,
+      status: 'queued',
+      progress_pct: 0,
+      ambiguous_bars_count: 0,
+      reconciliation_ok: null,
+      reconciliation_delta: null,
+      error_message: null,
+      params: {},
+      metrics: null,
+      equity_curve: [],
+      created_at: '2026-03-02T12:00:00Z',
+      started_at: null,
+      completed_at: null,
+      updated_at: '2026-03-02T12:00:00Z',
+    }
+
+    fetchMock.mockResolvedValueOnce(ok({ run: runDto }))
+    await backtesterApi.createRun({
+      strategyId: 's1',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initialBalance: 5000,
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+    expect(fetchMock.mock.calls[0][0]).toBe('/backtester/runs')
+    expect(fetchMock.mock.calls[0][1].body).toMatchObject({
+      strategy_id: 's1',
+      start_date: '2026-03-01T00:00:00Z',
+      end_date: '2026-03-10T23:59:59Z',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok({ run: runDto }))
+    await backtesterApi.createRun({
+      strategyId: 's1',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initialBalance: 5000,
+      startDate: '2026-03-01T06:00:00Z',
+      endDate: '2026-03-10T18:30:00Z',
+    })
+    expect(fetchMock.mock.calls[1][1].body).toMatchObject({
+      start_date: '2026-03-01T06:00:00Z',
+      end_date: '2026-03-10T18:30:00Z',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok({ run: runDto }))
+    await backtesterApi.createRun({
+      strategyId: 's1',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initialBalance: 5000,
+      startDate: '',
+      endDate: null,
+    })
+    expect(fetchMock.mock.calls[2][1].body).not.toHaveProperty('start_date')
+    expect(fetchMock.mock.calls[2][1].body).not.toHaveProperty('end_date')
+  })
+
+  it('maps CandleSyncJob and calls syncCandles / getCandleSyncStatus with formatted dates', async () => {
+    const syncDto = {
+      command_id: 'cmd-1/a',
+      account_ref: '12345@Demo',
+      status: 'PENDING',
+      message: 'Queued candle sync',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    }
+    expect(toCandleSyncJob(syncDto)).toEqual({
+      commandId: 'cmd-1/a',
+      accountRef: '12345@Demo',
+      status: 'PENDING',
+      message: 'Queued candle sync',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok(syncDto))
+    const job = await backtesterApi.syncCandles({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+      accountRef: '12345@Demo',
+    })
+    expect(job.commandId).toBe('cmd-1/a')
+    expect(fetchMock.mock.calls[0][0]).toBe('/backtester/candles/sync')
+    expect(fetchMock.mock.calls[0][1].body).toEqual({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      start_date: '2026-03-01T00:00:00Z',
+      end_date: '2026-03-10T23:59:59Z',
+      account_ref: '12345@Demo',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok({ ...syncDto, status: 'ACKED_DONE', message: 'Synced 960 bars' }))
+    const status = await backtesterApi.getCandleSyncStatus('cmd-1/a')
+    expect(fetchMock.mock.calls[1][0]).toBe('/backtester/candles/sync/cmd-1%2Fa')
+    expect(status.status).toBe('ACKED_DONE')
+    expect(status.message).toBe('Synced 960 bars')
   })
 })
 

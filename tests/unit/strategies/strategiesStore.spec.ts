@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { ApiError } from '~/composables/useApiClient'
@@ -17,6 +17,8 @@ vi.mock('~/features/strategies/api/backtesterApi', () => ({
   backtesterApi: {
     importCandlesCsv: vi.fn(),
     listCandleSymbols: vi.fn(),
+    syncCandles: vi.fn(),
+    getCandleSyncStatus: vi.fn(),
     createRun: vi.fn(),
     listRuns: vi.fn(),
     getRun: vi.fn(),
@@ -57,6 +59,37 @@ beforeEach(() => {
   pinia.use(resetUserStatePlugin)
   setActivePinia(pinia)
   ;[sApi, bApi, eApi].forEach((group) => Object.values(group).forEach((fn) => fn.mockReset()))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const makeRun = (overrides: Record<string, unknown> = {}) => ({
+  id: 'r1',
+  strategyId: 's1',
+  strategyVersionId: 'v1',
+  templateKey: 'ema_atr_trend',
+  symbol: 'EURUSD',
+  timeframe: 'M15',
+  initialBalance: 5000,
+  spreadPoints: 12,
+  commissionPerLot: 7,
+  slippagePoints: 2,
+  status: 'completed',
+  progressPct: 100,
+  ambiguousBarsCount: 0,
+  reconciliationOk: true,
+  reconciliationDelta: 0,
+  errorMessage: null,
+  metrics: null,
+  params: {},
+  equityCurve: [],
+  createdAt: '2026-03-02T12:00:00Z',
+  startedAt: null,
+  completedAt: null,
+  updatedAt: '2026-03-02T12:00:00Z',
+  ...overrides,
 })
 
 describe('useStrategiesStore', () => {
@@ -101,5 +134,314 @@ describe('useStrategiesStore', () => {
     })
     expect(ok).toBeNull()
     expect(store.errorCode).toBe('PROMOTION_GATE_REJECTED')
+  })
+
+  it('polls async backtest status until completed, then loads trades and refreshes candleSymbols', async () => {
+    vi.useFakeTimers()
+    const queued = makeRun({ id: 'r-async', status: 'queued', progressPct: 0, reconciliationOk: null })
+    const running = makeRun({ id: 'r-async', status: 'running', progressPct: 55, reconciliationOk: null })
+    const completed = makeRun({
+      id: 'r-async',
+      status: 'completed',
+      progressPct: 100,
+      equityCurve: [{ time: '2026-03-02T12:00:00Z', balance: 5000, equity: 5100, drawdownPct: 0 }],
+    })
+    const trade = {
+      tradeNumber: 1, symbol: 'EURUSD', side: 'BUY', volumeLots: 0.1,
+      entryTime: '2026-03-02T12:00:00Z', entryPrice: 1.1, exitTime: '2026-03-02T12:15:00Z',
+      exitPrice: 1.11, sl: null, tp: null, exitReason: 'TP', grossPnl: 100,
+      commission: 0.7, netPnl: 99.3, intraBarAmbiguous: false,
+    }
+    const dataset = {
+      symbol: 'EURUSD', timeframe: 'M15', count: 250,
+      firstTime: '2026-03-01T00:00:00Z', lastTime: '2026-03-10T23:45:00Z',
+    }
+
+    bApi.createRun.mockResolvedValue(queued)
+    bApi.getRun
+      .mockResolvedValueOnce(queued)
+      .mockResolvedValueOnce(running)
+      .mockResolvedValueOnce(completed)
+    bApi.listRunTrades.mockResolvedValue(page([trade]))
+    bApi.listCandleSymbols.mockResolvedValue([dataset])
+
+    const store = useStrategiesStore()
+    await store.runBacktest({
+      strategyId: 's1',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initialBalance: 5000,
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+
+    expect(bApi.createRun).toHaveBeenCalledWith(expect.objectContaining({
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    }))
+    expect(store.selectedRun?.status).toBe('queued')
+    expect(store.selectedRunTrades).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(800)
+    expect(store.selectedRun?.status).toBe('running')
+    expect(store.selectedRun?.progressPct).toBe(55)
+    expect(store.runs[0].progressPct).toBe(55)
+
+    await vi.advanceTimersByTimeAsync(800)
+    expect(store.selectedRun?.status).toBe('completed')
+    expect(store.selectedRun?.progressPct).toBe(100)
+    expect(bApi.listRunTrades).toHaveBeenCalledWith('r-async')
+    expect(bApi.listCandleSymbols).toHaveBeenCalledTimes(1)
+    expect(store.selectedRunTrades).toHaveLength(1)
+    expect(store.candleSymbols).toEqual([dataset])
+
+    // Polling stops once terminal
+    await vi.advanceTimersByTimeAsync(2400)
+    expect(bApi.getRun).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops polling and exposes selectedRun.errorMessage when backtest fails', async () => {
+    vi.useFakeTimers()
+    const pending = makeRun({ id: 'r-fail', status: 'pending', progressPct: 10, reconciliationOk: null })
+    const failed = makeRun({
+      id: 'r-fail', status: 'failed', progressPct: 10, errorMessage: 'No candles available for range', reconciliationOk: null,
+    })
+
+    bApi.createRun.mockResolvedValue(pending)
+    bApi.getRun.mockResolvedValueOnce(pending).mockResolvedValueOnce(failed)
+
+    const store = useStrategiesStore()
+    await store.runBacktest({ strategyId: 's1', symbol: 'EURUSD', timeframe: 'M15', initialBalance: 5000 })
+    expect(store.selectedRun?.status).toBe('pending')
+
+    await vi.advanceTimersByTimeAsync(800)
+    expect(store.selectedRun?.status).toBe('failed')
+    expect(store.selectedRun?.errorMessage).toBe('No candles available for range')
+    expect(bApi.listRunTrades).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2400)
+    expect(bApi.getRun).toHaveBeenCalledTimes(2)
+  })
+
+  it('resumes polling when inspecting a running run and cancels polling on resetUserStores()', async () => {
+    vi.useFakeTimers()
+    const running = makeRun({ id: 'r-hist', status: 'running', progressPct: 30, reconciliationOk: null })
+    const completed = makeRun({ id: 'r-hist', status: 'completed', progressPct: 100 })
+
+    bApi.getRun.mockResolvedValueOnce(running).mockResolvedValueOnce(running).mockResolvedValueOnce(completed)
+    bApi.listRunTrades.mockResolvedValue(page([]))
+    bApi.listCandleSymbols.mockResolvedValue([])
+
+    const store = useStrategiesStore()
+    await store.inspectRun('r-hist')
+    expect(store.selectedRun?.status).toBe('running')
+
+    await vi.advanceTimersByTimeAsync(800)
+    expect(bApi.getRun).toHaveBeenCalledTimes(2)
+
+    // Logout / user switch cancels active polling timer cleanly
+    resetUserStores()
+    expect(store.selectedRun).toBeNull()
+    await vi.advanceTimersByTimeAsync(2400)
+    expect(bApi.getRun).toHaveBeenCalledTimes(2)
+  })
+
+  it('polls syncCandlesFromMt5 until ACKED_DONE, refreshes candleSymbols, and sets completion message', async () => {
+    vi.useFakeTimers()
+    const dataset = {
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      count: 960,
+      firstTime: '2026-03-01T00:00:00Z',
+      lastTime: '2026-03-10T23:45:00Z',
+    }
+    bApi.syncCandles.mockResolvedValue({
+      commandId: 'sync-1',
+      accountRef: '123@Demo',
+      status: 'PENDING',
+      message: 'Syncing EURUSD M15 from MT5...',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+    bApi.getCandleSyncStatus
+      .mockResolvedValueOnce({
+        commandId: 'sync-1',
+        accountRef: '123@Demo',
+        status: 'CLAIMED',
+        message: 'Fetching bars from MT5 terminal...',
+        symbol: 'EURUSD',
+        timeframe: 'M15',
+      })
+      .mockResolvedValueOnce({
+        commandId: 'sync-1',
+        accountRef: '123@Demo',
+        status: 'ACKED_DONE',
+        message: 'Synced 960 EURUSD M15 bars from MT5.',
+        symbol: 'EURUSD',
+        timeframe: 'M15',
+      })
+    bApi.listCandleSymbols.mockResolvedValue([dataset])
+
+    const store = useStrategiesStore()
+    await store.syncCandlesFromMt5({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+
+    expect(store.syncingCandles).toBe(true)
+    expect(bApi.syncCandles).toHaveBeenCalledWith({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(bApi.getCandleSyncStatus).toHaveBeenCalledTimes(1)
+    expect(store.syncingCandles).toBe(true)
+    expect(store.candleSyncMessage).toBe('Fetching bars from MT5 terminal...')
+
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(bApi.getCandleSyncStatus).toHaveBeenCalledTimes(2)
+    expect(bApi.listCandleSymbols).toHaveBeenCalledTimes(1)
+    expect(store.candleSymbols).toEqual([dataset])
+    expect(store.syncingCandles).toBe(false)
+    expect(store.candleSyncMessage).toBe('Synced 960 EURUSD M15 bars from MT5.')
+
+    // Polling stops once terminal
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(bApi.getCandleSyncStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('records error and clears syncingCandles when syncCandlesFromMt5 receives ACKED_REJECTED or EXPIRED', async () => {
+    vi.useFakeTimers()
+    bApi.syncCandles.mockResolvedValue({
+      commandId: 'sync-err',
+      accountRef: '123@Demo',
+      status: 'PENDING',
+      message: 'Queued',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+    bApi.getCandleSyncStatus.mockResolvedValueOnce({
+      commandId: 'sync-err',
+      accountRef: '123@Demo',
+      status: 'ACKED_REJECTED',
+      message: 'Symbol not available in Market Watch',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+
+    const store = useStrategiesStore()
+    await store.syncCandlesFromMt5({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(store.syncingCandles).toBe(false)
+    expect(store.errorCode).toBe('CANDLE_SYNC_ACKED_REJECTED')
+    expect(store.errorMessage).toBe('Symbol not available in Market Watch')
+    expect(store.candleSyncMessage).toBe('Symbol not available in Market Watch')
+
+    // Expired path
+    bApi.syncCandles.mockResolvedValue({
+      commandId: 'sync-exp',
+      accountRef: '123@Demo',
+      status: 'PENDING',
+      message: 'Queued',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+    bApi.getCandleSyncStatus.mockResolvedValueOnce({
+      commandId: 'sync-exp',
+      accountRef: '123@Demo',
+      status: 'EXPIRED',
+      message: 'EA did not respond before TTL',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+
+    await store.syncCandlesFromMt5({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(store.syncingCandles).toBe(false)
+    expect(store.errorCode).toBe('CANDLE_SYNC_EXPIRED')
+    expect(store.candleSyncMessage).toBe('EA did not respond before TTL')
+  })
+
+  it('cancels active candle sync polling on stopBacktestPolling() and resetUserStores()', async () => {
+    vi.useFakeTimers()
+    bApi.syncCandles.mockResolvedValue({
+      commandId: 'sync-cancel',
+      accountRef: '123@Demo',
+      status: 'PENDING',
+      message: 'Queued',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+    bApi.getCandleSyncStatus.mockResolvedValue({
+      commandId: 'sync-cancel',
+      accountRef: '123@Demo',
+      status: 'PENDING',
+      message: 'Waiting for EA...',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+    })
+
+    const store = useStrategiesStore()
+    await store.syncCandlesFromMt5({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+    expect(store.syncingCandles).toBe(true)
+
+    store.stopBacktestPolling()
+    expect(store.syncingCandles).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(bApi.getCandleSyncStatus).not.toHaveBeenCalled()
+
+    await store.syncCandlesFromMt5({
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-10',
+    })
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(bApi.getCandleSyncStatus).toHaveBeenCalledTimes(1)
+
+    resetUserStores()
+    expect(store.syncingCandles).toBe(false)
+    expect(store.candleSyncMessage).toBeNull()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(bApi.getCandleSyncStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports up to 120 poll ticks in pollRunStatus for 1-year auto-sync runs', async () => {
+    vi.useFakeTimers()
+    const running = makeRun({ id: 'r-1y', status: 'running', progressPct: 20, reconciliationOk: null })
+    const completed = makeRun({ id: 'r-1y', status: 'completed', progressPct: 100 })
+    bApi.getRun.mockImplementation(async () =>
+      bApi.getRun.mock.calls.length >= 85 ? completed : running,
+    )
+    bApi.listRunTrades.mockResolvedValue(page([]))
+    bApi.listCandleSymbols.mockResolvedValue([])
+
+    const store = useStrategiesStore()
+    store.pollRunStatus('r-1y')
+
+    await vi.advanceTimersByTimeAsync(85 * 800)
+    expect(bApi.getRun).toHaveBeenCalledTimes(85)
+    expect(store.selectedRun?.status).toBe('completed')
   })
 })

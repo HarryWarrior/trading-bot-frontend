@@ -14,8 +14,8 @@
 ### Added (Spec 003)
 - `features/strategies` and `/strategies` page + sidebar navigation item:
   - Curated strategy catalog (`ema_atr_trend`, `rsi_mean_reversion`) & versioned user strategies (`/api/v1/strategies` -> `8006`).
-  - Causal backtest runner (`/api/v1/backtester` -> `8007`) with CSV OHLCV import, Plotly equity curve, risk metrics KPI cards (`AppMetricCard`), `Decimal` reconciliation status, and intra-bar ambiguous collision warnings.
-  - Paper & Live deployment panel (`/api/v1/execution` -> `8008` + delta WS quotes): promotion gate progress, `MandateConfirmModal` requiring typed `"promote-live"` authorization, `BrokerCapabilities` badge, `dataQuality.isStale` / `BookMismatch` warnings, and SHA-256 audit ledger verification.
+  - Causal backtest runner (`/api/v1/backtester` -> `8007`) with CSV OHLCV import, date presets (`1D`, `1W`, `1M`, `3M`, `1Y`, `All`), clickable stored candle dataset chips, on-demand `Sync from MT5` + command status polling, live backtest progress bar + async polling (`useStrategies` with clean timer cancellation on logout/unmount), Plotly equity curve, risk metrics KPI cards (`AppMetricCard`), `Decimal` reconciliation status, and intra-bar ambiguous collision warnings.
+  - Paper & Live deployment panel (`/api/v1/execution` -> `8008` + direct dev delta WS URL via `runtimeConfig.public.executionWsUrl` defaulting to `ws://127.0.0.1:8008` in dev and same-origin in production, preventing Nitro devProxy WS `ECONNRESET` crashes): promotion gate progress, `MandateConfirmModal` requiring typed `"promote-live"` authorization, `BrokerCapabilities` badge, `dataQuality.isStale` / `BookMismatch` warnings, and SHA-256 audit ledger verification.
   - `GlobalKillSwitchControl` mounted in `AppHeader` `#actions` slot via `layouts/default.vue` with confirmation modal before calling `haltAll()`.
 
 ### Added

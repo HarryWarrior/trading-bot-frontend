@@ -18,6 +18,24 @@ export const evaluateQuoteStaleness = (lastTickIso: string | null, nowMs = Date.
   }
 }
 
+export const resolveQuoteWsUrl = (
+  token: string,
+  executionWsUrl?: string | null,
+  location?: { protocol: string; host: string },
+): string => {
+  const encodedToken = encodeURIComponent(token)
+  const trimmed = (executionWsUrl ?? '').trim().replace(/\/+$/, '')
+  if (trimmed) {
+    const base = trimmed
+      .replace(/^https:\/\//i, 'wss://')
+      .replace(/^http:\/\//i, 'ws://')
+    return `${base}/api/v1/execution/ws/quotes?token=${encodedToken}`
+  }
+  const loc = location ?? (typeof window !== 'undefined' ? window.location : { protocol: 'http:', host: '' })
+  const proto = loc.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${proto}//${loc.host}/api/v1/execution/ws/quotes?token=${encodedToken}`
+}
+
 export const useQuoteStream = () => {
   const quotesBySymbol = ref<Record<string, LiveQuoteTick>>({})
   const connected = ref(false)
@@ -39,8 +57,13 @@ export const useQuoteStream = () => {
     const token = getAuthHooks()?.getAccessToken()
     if (!token) return
     disconnect()
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsUrl = `${proto}//${window.location.host}/api/v1/execution/ws/quotes?token=${encodeURIComponent(token)}`
+    let executionWsUrl = ''
+    try {
+      executionWsUrl = (useRuntimeConfig()?.public as { executionWsUrl?: string } | undefined)?.executionWsUrl ?? ''
+    } catch {
+      executionWsUrl = ''
+    }
+    const wsUrl = resolveQuoteWsUrl(token, executionWsUrl, window.location)
     socket = new WebSocket(wsUrl)
     socket.onopen = () => {
       connected.value = true

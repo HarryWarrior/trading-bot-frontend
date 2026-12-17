@@ -2,8 +2,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
-import { STRATEGY_ERROR_CODES, deploymentStatusVariant, strategyErrorKey } from '~/features/strategies/composables/strategyView'
-import { evaluateQuoteStaleness } from '~/features/strategies/composables/useQuoteStream'
+import {
+  BACKTEST_DATE_PRESETS,
+  STRATEGY_ERROR_CODES,
+  computeBacktestDatePreset,
+  deploymentStatusVariant,
+  strategyErrorKey,
+} from '~/features/strategies/composables/strategyView'
+import { evaluateQuoteStaleness, resolveQuoteWsUrl } from '~/features/strategies/composables/useQuoteStream'
 
 const root = join(__dirname, '..', '..', '..')
 const read = (...p: string[]) => readFileSync(join(root, ...p), 'utf-8')
@@ -18,6 +24,51 @@ describe('dev proxy & i18n', () => {
     expect(cfg).toContain('localhost:8007')
     expect(cfg).toContain('/api/v1/execution')
     expect(cfg).toContain('localhost:8008')
+    expect(cfg).toContain('executionWsUrl')
+    expect(cfg).not.toMatch(/\/api\/v1\/execution[^\n]*ws:\s*true/)
+  })
+
+  it('resolves direct WS URL in dev and same-origin WS URL in production', () => {
+    expect(resolveQuoteWsUrl('tok+1/2', 'ws://127.0.0.1:8008/', { protocol: 'http:', host: 'localhost:3000' })).toBe(
+      'ws://127.0.0.1:8008/api/v1/execution/ws/quotes?token=tok%2B1%2F2',
+    )
+    expect(resolveQuoteWsUrl('abc', 'http://localhost:8008', { protocol: 'http:', host: 'localhost:3000' })).toBe(
+      'ws://localhost:8008/api/v1/execution/ws/quotes?token=abc',
+    )
+    expect(resolveQuoteWsUrl('abc', 'https://exec.example.com/', { protocol: 'http:', host: 'localhost:3000' })).toBe(
+      'wss://exec.example.com/api/v1/execution/ws/quotes?token=abc',
+    )
+    expect(resolveQuoteWsUrl('abc', '', { protocol: 'http:', host: 'app.local' })).toBe(
+      'ws://app.local/api/v1/execution/ws/quotes?token=abc',
+    )
+    expect(resolveQuoteWsUrl('abc', null, { protocol: 'https:', host: 'bot.example.com' })).toBe(
+      'wss://bot.example.com/api/v1/execution/ws/quotes?token=abc',
+    )
+  })
+
+  it('computes backtest date presets anchored on dataset lastTime or UTC today', () => {
+    expect(BACKTEST_DATE_PRESETS).toEqual(['1D', '1W', '1M', '3M', '1Y', 'All'])
+    const ds = { firstTime: '2024-02-10T00:00:00Z', lastTime: '2026-06-15T23:45:00Z' }
+    expect(computeBacktestDatePreset('1D', ds)).toEqual({ startDate: '2026-06-14', endDate: '2026-06-15' })
+    expect(computeBacktestDatePreset('1W', ds)).toEqual({ startDate: '2026-06-08', endDate: '2026-06-15' })
+    expect(computeBacktestDatePreset('1M', ds)).toEqual({ startDate: '2026-05-15', endDate: '2026-06-15' })
+    expect(computeBacktestDatePreset('3M', ds)).toEqual({ startDate: '2026-03-15', endDate: '2026-06-15' })
+    expect(computeBacktestDatePreset('1Y', ds)).toEqual({ startDate: '2025-06-15', endDate: '2026-06-15' })
+    expect(computeBacktestDatePreset('All', ds)).toEqual({ startDate: '2024-02-10', endDate: '2026-06-15' })
+
+    // Month-end clamping (Mar 31 - 1M -> Feb 28)
+    expect(
+      computeBacktestDatePreset('1M', { firstTime: '2025-01-01T00:00:00Z', lastTime: '2026-03-31T12:00:00Z' }),
+    ).toEqual({ startDate: '2026-02-28', endDate: '2026-03-31' })
+
+    // Fallback to UTC today when no matching dataset, and All clears dates
+    const now = new Date('2026-04-10T18:00:00Z')
+    expect(computeBacktestDatePreset('1D', null, now)).toEqual({ startDate: '2026-04-09', endDate: '2026-04-10' })
+    expect(computeBacktestDatePreset('1W', null, now)).toEqual({ startDate: '2026-04-03', endDate: '2026-04-10' })
+    expect(computeBacktestDatePreset('1M', null, now)).toEqual({ startDate: '2026-03-10', endDate: '2026-04-10' })
+    expect(computeBacktestDatePreset('3M', null, now)).toEqual({ startDate: '2026-01-10', endDate: '2026-04-10' })
+    expect(computeBacktestDatePreset('1Y', null, now)).toEqual({ startDate: '2025-04-10', endDate: '2026-04-10' })
+    expect(computeBacktestDatePreset('All', null, now)).toEqual({ startDate: '', endDate: '' })
   })
 
   it('has full en/es parity for strategiesMessages and error mapping', () => {
@@ -42,13 +93,44 @@ describe('dev proxy & i18n', () => {
 })
 
 describe('strategies UI safety and hexagonal rules', () => {
-  it('BacktestRunPanel highlights ambiguous intra-bar count, reconciliation, and Plotly equity curve', () => {
+  it('BacktestRunPanel highlights ambiguous intra-bar count, reconciliation, Plotly equity curve, date range, dataset chips, and progress/error UI', () => {
     const panel = component('BacktestRunPanel')
     expect(panel).toContain('ambiguousBarsCount')
     expect(panel).toContain('reconciliationOk')
     expect(panel).toContain('plotly.js-dist-min')
     expect(panel).toContain('<AppMetricCard')
     expect(panel).toContain('<AppBadge')
+    expect(panel).toContain('type="date"')
+    expect(panel).toContain('startDate')
+    expect(panel).toContain('endDate')
+    expect(panel).toContain('applyDataset')
+    expect(panel).toContain('applyDatePreset')
+    expect(panel).toContain('BACKTEST_DATE_PRESETS')
+    expect(panel).toContain('hasUserEdited')
+    expect(panel).toContain('candle-dataset-chip')
+    expect(panel).toContain('backtest-progress')
+    expect(panel).toContain('clampedProgress')
+    expect(panel).toContain('selectedRun.errorMessage')
+    expect(panel).toContain('strategies.backtest.import_csv_optional')
+    expect(panel).toContain('strategies.backtest.import_csv_hint')
+    expect(panel).toContain('sync-candles-btn')
+    expect(panel).toContain('syncingCandles')
+    expect(panel).toContain('candleSyncMessage')
+    expect(panel).toContain('candle-sync-status')
+    expect(panel).toContain('canSyncCandles')
+    expect(panel).toContain("emit('sync-candles'")
+    expect(panel).toContain('strategies.backtest.sync_mt5')
+    expect(panel).toContain('backtest-sync-sublabel')
+    expect(panel).toContain('progressPct <= 30')
+    expect(panel).toContain('strategies.backtest.syncing_candles_sublabel')
+
+    const page = read('pages', 'strategies.vue')
+    expect(page).toContain('onBeforeUnmount')
+    expect(page).toContain('stopBacktestPolling')
+    expect(page).toContain(':syncing-candles="syncingCandles"')
+    expect(page).toContain(':candle-sync-message="candleSyncMessage"')
+    expect(page).toContain('@sync-candles="onSyncCandles"')
+    expect(page).toContain('syncCandlesFromMt5')
   })
 
   it('MandateConfirmModal and DeploymentPanel enforce promotion gate, BookMismatch, and stale banners', () => {

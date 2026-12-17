@@ -1,6 +1,6 @@
 # 002 — MT5 connection UI (frontend design)
 
-- **Status:** draft
+- **Status:** done (EA bridge verified on real MT5 demo account 2026-12-17)
 - **Date:** 2026-11-23
 - **Backend (source of truth):** `Trading-bot-backend/specs/002-mt5-ea-bridge-sync/design.md`
 

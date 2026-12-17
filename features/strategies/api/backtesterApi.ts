@@ -5,6 +5,7 @@ import type {
   BacktestRunSummary,
   BacktestTrade,
   CandleSymbolInfo,
+  CandleSyncJob,
   PageResult,
   RiskMetrics,
 } from '../types'
@@ -102,6 +103,29 @@ interface CandleSymbolDto {
   last_time: string | null
 }
 
+interface CandleSyncJobDto {
+  command_id: string
+  account_ref: string
+  status: string
+  message: string
+  symbol: string
+  timeframe: string
+}
+
+type CandleSyncResponseDto = CandleSyncJobDto | { job: CandleSyncJobDto }
+
+const unwrapCandleSyncDto = (data: CandleSyncResponseDto): CandleSyncJobDto =>
+  'job' in data ? data.job : data
+
+export const toCandleSyncJob = (dto: CandleSyncJobDto): CandleSyncJob => ({
+  commandId: dto.command_id,
+  accountRef: dto.account_ref,
+  status: dto.status,
+  message: dto.message ?? '',
+  symbol: dto.symbol,
+  timeframe: dto.timeframe,
+})
+
 export const toRiskMetrics = (dto: RiskMetricsDto): RiskMetrics => ({
   totalTrades: dto.total_trades,
   winningTrades: dto.winning_trades,
@@ -180,6 +204,16 @@ export const toBacktestTrade = (dto: SimulatedTradeDto): BacktestTrade => ({
 
 const base = '/backtester'
 const enc = (id: string) => encodeURIComponent(id)
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const formatRunDate = (value: string | null | undefined, boundary: 'start' | 'end'): string | null => {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  if (DATE_ONLY_RE.test(trimmed)) {
+    return boundary === 'start' ? `${trimmed}T00:00:00Z` : `${trimmed}T23:59:59Z`
+  }
+  return trimmed
+}
 
 export const backtesterApi = {
   async importCandlesCsv(
@@ -207,6 +241,34 @@ export const backtesterApi = {
     }))
   },
 
+  async syncCandles(payload: {
+    symbol: string
+    timeframe: string
+    startDate?: string | null
+    endDate?: string | null
+    accountRef?: string | null
+  }): Promise<CandleSyncJob> {
+    const startDate = formatRunDate(payload.startDate, 'start')
+    const endDate = formatRunDate(payload.endDate, 'end')
+    const body: Record<string, unknown> = {
+      symbol: payload.symbol,
+      timeframe: payload.timeframe,
+    }
+    if (startDate) body.start_date = startDate
+    if (endDate) body.end_date = endDate
+    if (payload.accountRef?.trim()) body.account_ref = payload.accountRef.trim()
+
+    const data = await useApiClient().post<CandleSyncResponseDto>(`${base}/candles/sync`, body)
+    return toCandleSyncJob(unwrapCandleSyncDto(data))
+  },
+
+  async getCandleSyncStatus(commandId: string): Promise<CandleSyncJob> {
+    const data = await useApiClient().get<CandleSyncResponseDto>(
+      `${base}/candles/sync/${enc(commandId)}`,
+    )
+    return toCandleSyncJob(unwrapCandleSyncDto(data))
+  },
+
   async createRun(payload: {
     strategyId: string
     strategyVersionId?: string | null
@@ -216,8 +278,12 @@ export const backtesterApi = {
     spreadPoints?: number
     commissionPerLot?: number
     slippagePoints?: number
+    startDate?: string | null
+    endDate?: string | null
   }): Promise<BacktestRunDetail> {
-    const data = await useApiClient().post<{ run: BacktestRunDetailDto }>(`${base}/runs`, {
+    const startDate = formatRunDate(payload.startDate, 'start')
+    const endDate = formatRunDate(payload.endDate, 'end')
+    const body: Record<string, unknown> = {
       strategy_id: payload.strategyId,
       strategy_version_id: payload.strategyVersionId ?? null,
       symbol: payload.symbol,
@@ -226,7 +292,11 @@ export const backtesterApi = {
       spread_points: payload.spreadPoints ?? 12,
       commission_per_lot: payload.commissionPerLot ?? 7,
       slippage_points: payload.slippagePoints ?? 2,
-    })
+    }
+    if (startDate) body.start_date = startDate
+    if (endDate) body.end_date = endDate
+
+    const data = await useApiClient().post<{ run: BacktestRunDetailDto }>(`${base}/runs`, body)
     return toBacktestRunDetail(data.run)
   },
 

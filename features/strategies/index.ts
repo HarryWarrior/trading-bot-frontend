@@ -5,6 +5,13 @@ export { useStrategiesStore, isPromotionEligible } from './stores/strategies'
 export { useKillSwitchStore } from './stores/killSwitch'
 export { useStrategies } from './composables/useStrategies'
 export { useKillSwitch } from './composables/useKillSwitch'
-export { useQuoteStream, evaluateQuoteStaleness } from './composables/useQuoteStream'
-export { strategyErrorKey, deploymentStatusVariant } from './composables/strategyView'
+export { useQuoteStream, evaluateQuoteStaleness, resolveQuoteWsUrl } from './composables/useQuoteStream'
+export {
+  strategyErrorKey,
+  deploymentStatusVariant,
+  BACKTEST_DATE_PRESETS,
+  computeBacktestDatePreset,
+  toDateOnly,
+} from './composables/strategyView'
+export type { BacktestDatePreset } from './composables/strategyView'
 export type * from './types'

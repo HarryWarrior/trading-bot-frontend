@@ -133,6 +133,15 @@ export interface CandleSymbolInfo {
   lastTime: string | null
 }
 
+export interface CandleSyncJob {
+  commandId: string
+  accountRef: string
+  status: string
+  message: string
+  symbol: string
+  timeframe: string
+}
+
 export interface OpenDeploymentPosition {
   positionTicket: number
   symbol: string

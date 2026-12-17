@@ -66,9 +66,12 @@
       :selected-run-trades="selectedRunTrades"
       :candle-symbols="candleSymbols"
       :running-action="runningAction"
-      @run-backtest="runBacktest"
+      :syncing-candles="syncingCandles"
+      :candle-sync-message="candleSyncMessage"
+      @run-backtest="onRunBacktest"
       @inspect-run="inspectRun"
       @import-csv="onImportCsv"
+      @sync-candles="onSyncCandles"
     />
 
     <DeploymentPanel
@@ -93,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import {
   strategyErrorKey,
@@ -121,6 +124,8 @@ const {
   capabilities,
   loadingWorkspace,
   runningAction,
+  syncingCandles,
+  candleSyncMessage,
   errorCode,
   errorMessage,
   clearError,
@@ -128,8 +133,10 @@ const {
   selectStrategy,
   createStrategy,
   importCsv,
+  syncCandlesFromMt5,
   runBacktest,
   inspectRun,
+  stopBacktestPolling,
   createDeployment,
   startPaper,
   pauseDeployment,
@@ -146,6 +153,21 @@ onMounted(() => {
   connectQuotes()
 })
 
+onBeforeUnmount(() => {
+  stopBacktestPolling()
+})
+
+const onRunBacktest = async (payload: {
+  strategyId: string
+  symbol: string
+  timeframe: string
+  initialBalance: number
+  startDate?: string | null
+  endDate?: string | null
+}) => {
+  await runBacktest(payload)
+}
+
 const onCreateStrategy = async (payload: {
   name: string
   templateKey: string
@@ -156,6 +178,15 @@ const onCreateStrategy = async (payload: {
 
 const onImportCsv = async (payload: { symbol: string; timeframe: string; csvContent: string }) => {
   await importCsv(payload.symbol, payload.timeframe, payload.csvContent)
+}
+
+const onSyncCandles = async (payload: {
+  symbol: string
+  timeframe: string
+  startDate: string
+  endDate: string
+}) => {
+  await syncCandlesFromMt5(payload)
 }
 
 const onPromoteLive = async (payload: { id: string; mandate: PromoteLiveInput }) => {

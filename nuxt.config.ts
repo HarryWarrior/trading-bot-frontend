@@ -27,7 +27,8 @@ export default defineNuxtConfig({
     runtimeConfig: {
         public: {
             apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || '',
-            apiVersion: process.env.NUXT_PUBLIC_API_VERSION || 'v1'
+            apiVersion: process.env.NUXT_PUBLIC_API_VERSION || 'v1',
+            executionWsUrl: process.env.NUXT_PUBLIC_EXECUTION_WS_URL || (process.env.NODE_ENV === 'development' ? 'ws://127.0.0.1:8008' : '')
         }
     },
 
