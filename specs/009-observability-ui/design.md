@@ -1,6 +1,6 @@
 # 009 — Observability & Activity Audit UI (frontend design)
 
-- **Status:** draft
+- **Status:** done
 - **Date:** 2026-12-17
 - **Backend (source of truth):** `Trading-bot-backend/specs/009-observability-and-audit-trail/design.md`
 

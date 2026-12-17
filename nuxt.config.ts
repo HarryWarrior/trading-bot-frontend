@@ -43,7 +43,8 @@ export default defineNuxtConfig({
             '/api/v1/mt5-bridge': { target: `${process.env.NUXT_BRIDGE_URL || 'http://localhost:8005'}/api/v1/mt5-bridge`, changeOrigin: true },
             '/api/v1/strategies': { target: `${process.env.NUXT_STRATEGIES_URL || 'http://localhost:8006'}/api/v1/strategies`, changeOrigin: true },
             '/api/v1/backtester': { target: `${process.env.NUXT_BACKTESTER_URL || 'http://localhost:8007'}/api/v1/backtester`, changeOrigin: true },
-            '/api/v1/execution': { target: `${process.env.NUXT_EXECUTION_URL || 'http://localhost:8008'}/api/v1/execution`, changeOrigin: true }
+            '/api/v1/execution': { target: `${process.env.NUXT_EXECUTION_URL || 'http://localhost:8008'}/api/v1/execution`, changeOrigin: true },
+            '/api/v1/audit': { target: `${process.env.NUXT_AUDIT_URL || 'http://localhost:8010'}/api/v1/audit`, changeOrigin: true }
         }
     },
 

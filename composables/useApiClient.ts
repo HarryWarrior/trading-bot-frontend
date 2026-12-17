@@ -17,6 +17,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status: number,
     public readonly details?: unknown,
+    public readonly requestId: string | null = null,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -30,25 +31,63 @@ interface SuccessEnvelope<T> {
   meta: { timestamp: string; version: string }
 }
 
-const toApiError = (error: unknown): ApiError => {
-  const fetchError = error as { status?: number; statusCode?: number; data?: { error?: ApiErrorBody } }
-  const status = fetchError.status ?? fetchError.statusCode ?? 0
-  const body = fetchError.data?.error
+const normalizeRequestId = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed ? trimmed : null
+}
+
+const extractHeaderRequestId = (headers: unknown): string | null => {
+  if (!headers || typeof headers !== 'object') return null
+  const headerLike = headers as { get?: (name: string) => string | null }
+  if (typeof headerLike.get === 'function') {
+    return normalizeRequestId(headerLike.get('x-request-id') ?? headerLike.get('X-Request-ID'))
+  }
+  const record = headers as Record<string, unknown>
+  for (const [key, value] of Object.entries(record)) {
+    if (key.toLowerCase() === 'x-request-id') {
+      const candidate = Array.isArray(value) ? value[0] : value
+      return normalizeRequestId(candidate)
+    }
+  }
+  return null
+}
+
+const extractRequestId = (fetchError: {
+  data?: { request_id?: unknown }
+  response?: { headers?: unknown }
+}): string | null => {
+  return (
+    extractHeaderRequestId(fetchError?.response?.headers) ??
+    normalizeRequestId(fetchError?.data?.request_id)
+  )
+}
+
+const toApiError = (error: unknown, fallbackRequestId: string | null = null): ApiError => {
+  const fetchError = error as {
+    status?: number
+    statusCode?: number
+    data?: { error?: ApiErrorBody; request_id?: unknown }
+    response?: { headers?: unknown }
+  }
+  const status = fetchError?.status ?? fetchError?.statusCode ?? 0
+  const requestId = extractRequestId(fetchError) ?? fallbackRequestId
+  const body = fetchError?.data?.error
   if (body?.code) {
-    return new ApiError(body.code, body.message, status, body.details)
+    return new ApiError(body.code, body.message, status, body.details, requestId)
   }
   if (status === 0) {
-    return new ApiError('NETWORK_ERROR', 'The server could not be reached.', status)
+    return new ApiError('NETWORK_ERROR', 'The server could not be reached.', status, undefined, requestId)
   }
-  return new ApiError(`HTTP_${status}`, `Request failed with status ${status}.`, status)
+  return new ApiError(`HTTP_${status}`, `Request failed with status ${status}.`, status, undefined, requestId)
 }
 
 /** Binary responses (`responseType: 'blob'`) deliver their JSON error envelope as a Blob too: read it back. */
 const readBlobError = async (error: unknown): Promise<unknown> => {
-  const fetchError = error as { status?: number; statusCode?: number; data?: unknown }
+  const fetchError = error as { status?: number; statusCode?: number; data?: unknown; response?: unknown }
   if (!(fetchError?.data instanceof Blob)) return error
-  // ofetch exposes status as non-enumerable getters: copy them explicitly instead of spreading.
-  const base = { status: fetchError.status, statusCode: fetchError.statusCode }
+  // ofetch exposes status as non-enumerable getters: copy them explicitly instead of spreading, preserving response headers.
+  const base = { status: fetchError.status, statusCode: fetchError.statusCode, response: fetchError.response }
   try {
     return { ...base, data: JSON.parse(await fetchError.data.text()) }
   } catch {
@@ -87,8 +126,29 @@ export const useApiClient = () => {
     const token = getAuthHooks()?.getAccessToken() ?? null
     const headers = { ...(options.headers as Record<string, string> | undefined) }
     if (token) headers.Authorization = `Bearer ${token}`
-    const response = await $fetch<SuccessEnvelope<T> | T>(path, { baseURL, ...options, headers } as never)
-    return raw ? (response as T) : (response as SuccessEnvelope<T>).data
+    let hookRequestId: string | null = null
+    const origOnResponseError = options.onResponseError
+    try {
+      const response = await $fetch<SuccessEnvelope<T> | T>(path, {
+        baseURL,
+        ...options,
+        headers,
+        onResponseError(ctx: { response?: { headers?: unknown } }) {
+          hookRequestId = extractHeaderRequestId(ctx.response?.headers)
+          if (typeof origOnResponseError === 'function') {
+            return (origOnResponseError as (c: unknown) => unknown)(ctx)
+          }
+        },
+      } as never)
+      return raw ? (response as T) : (response as SuccessEnvelope<T>).data
+    } catch (err) {
+      if (hookRequestId && err && typeof err === 'object' && !('response' in err)) {
+        ;(err as { response?: { headers?: Record<string, string> } }).response = {
+          headers: { 'x-request-id': hookRequestId },
+        }
+      }
+      throw err
+    }
   }
 
   const request = async <T>(path: string, options: FetchOptions = {}, call: CallOptions = {}, raw = false): Promise<T> => {
@@ -119,7 +179,7 @@ export const useApiClient = () => {
       try {
         return await send<T>(path, options, raw)
       } catch (second) {
-        const retryError = toApiError(await readBlobError(second))
+        const retryError = toApiError(await readBlobError(second), error.requestId)
         if (retryError.code === 'UNAUTHENTICATED') hooks.onSessionExpired()
         throw retryError
       }

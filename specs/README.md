@@ -15,7 +15,7 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 006 | ML Strategy Lab & ONNX Export UI | draft | [design](006-ml-lab-ui/design.md) | `specs/006-ml-strategy-lab/` |
 | 007 | Long-Term Investing, Sentiment & Multi-Agent Research UI | draft | [design](007-investing-research-ui/design.md) | `specs/007-long-term-investing-and-agents/` |
 | 008 | Isolated AI & Quant Experimentation Lab (`trading-ai-lab`) | draft | none (sibling lab workspace) | `specs/008-ai-experimentation-lab/` |
-| 009 | Observability & Activity Audit UI | draft | [design](009-observability-ui/design.md) | `specs/009-observability-and-audit-trail/` |
+| 009 | Observability & Activity Audit UI | done | [design](009-observability-ui/design.md), [plan](009-observability-ui/plan.md) | `specs/009-observability-and-audit-trail/` |
 | 010 | Backtest Rigor & Lazy Trade Inspector UI | draft | [design](010-backtest-inspector-ui/design.md) | `specs/010-backtest-rigor-and-trade-inspector/` |
 | 011 | Contextual Help, Tooltips & Interactive Tutorials UI | draft | [design](011-contextual-help-ui/design.md) | `specs/011-contextual-help-and-tutorials/` |
 | 012 | History-to-Strategy Draft & Counterfactual Replay UI | draft | [design](012-history-strategy-draft-ui/design.md) | `specs/012-history-strategy-draft-and-replay/` |

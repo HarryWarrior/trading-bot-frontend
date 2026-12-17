@@ -29,13 +29,20 @@
       </div>
     </div>
 
-    <div v-if="error" class="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/40 text-xs text-red-700 dark:text-red-300" role="alert">
-      <p>{{ t(uploadErrorKey(error)) }}</p>
+    <AppErrorBanner
+      v-if="error"
+      :message="t(uploadErrorKey(error))"
+      :code="error"
+      :status="errorStatus"
+      :request-id="errorRequestId"
+      dismissible
+      @dismiss="reset"
+    >
       <p v-if="error === 'UNREADABLE_REPORT' && errorReason" class="mt-1 font-mono">{{ errorReason }}</p>
       <NuxtLink v-if="error === 'DUPLICATE_IMPORT'" to="/trades" class="underline font-medium">
         {{ t('journal.upload.view_trades') }}
       </NuxtLink>
-    </div>
+    </AppErrorBanner>
 
     <div v-if="result" class="dub-card p-5 space-y-4" role="status">
       <div>
@@ -80,11 +87,12 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import AppButton from '~/components/Common/AppButton.vue'
+import AppErrorBanner from '~/components/Common/AppErrorBanner.vue'
 import { useJournalImport } from '../composables/useJournal'
 import { formatFileSize, uploadErrorKey, validateUploadFile } from '../composables/uploadErrors'
 
 const { t } = useI18n()
-const { result, loading, error, errorReason, upload, reset } = useJournalImport()
+const { result, loading, error, errorStatus, errorRequestId, errorReason, upload, reset } = useJournalImport()
 
 const input = ref<HTMLInputElement | null>(null)
 const selected = ref<File | null>(null)

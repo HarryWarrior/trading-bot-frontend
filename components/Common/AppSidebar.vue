@@ -27,8 +27,20 @@
       </div>
     </div>
 
-    <!-- Bottom: Support -->
-    <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800">
+    <!-- Bottom: Activity & Support -->
+    <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800 space-y-1">
+      <NuxtLink
+        to="/activity"
+        :class="[
+          'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
+          isActive('/activity')
+            ? 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-900 dark:text-white font-semibold'
+            : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+        ]"
+      >
+        <ShieldCheck class="w-4 h-4 shrink-0" />
+        <span>{{ t('nav.activity') }}</span>
+      </NuxtLink>
       <a
         href="https://github.com"
         target="_blank"
@@ -44,6 +56,7 @@
 
 <script setup lang="ts">
 import { useRoute } from '#app'
+import { ShieldCheck } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 
 const route = useRoute()

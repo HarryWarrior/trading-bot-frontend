@@ -12,7 +12,13 @@
         :hint="t('auth.password_hint')"
         :error="fieldErrors.password"
       />
-      <p v-if="errorCode" class="text-xs text-red-500 font-medium" role="alert">{{ t(authErrorKey(errorCode)) }}</p>
+      <AppErrorBanner
+        v-if="errorCode"
+        :message="t(authErrorKey(errorCode))"
+        :code="errorCode"
+        :status="errorStatus"
+        :request-id="errorRequestId"
+      />
       <AppButton type="submit" block :loading="loading">{{ t('auth.sign_up') }}</AppButton>
     </form>
     <template #footer>
@@ -36,10 +42,14 @@ const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const errorCode = ref<string | null>(null)
+const errorStatus = ref<number | null>(null)
+const errorRequestId = ref<string | null>(null)
 const fieldErrors = reactive({ name: '', email: '', password: '' })
 
 const submit = async () => {
   errorCode.value = null
+  errorStatus.value = null
+  errorRequestId.value = null
   fieldErrors.name = name.value.trim() ? '' : t('auth.validation.name')
   fieldErrors.email = isEmailLike(email.value) ? '' : t('auth.validation.email')
   fieldErrors.password = isPasswordLengthValid(password.value) ? '' : t('auth.validation.password')
@@ -49,7 +59,13 @@ const submit = async () => {
     await authApi.signUp({ name: name.value.trim(), email: email.value.trim(), password: password.value })
     await navigateTo(`/verify-email?email=${encodeURIComponent(email.value.trim())}`)
   } catch (err) {
-    errorCode.value = err instanceof ApiError ? err.code : 'UNKNOWN'
+    if (err instanceof ApiError) {
+      errorCode.value = err.code
+      errorStatus.value = err.status
+      errorRequestId.value = err.requestId
+    } else {
+      errorCode.value = 'UNKNOWN'
+    }
   } finally {
     loading.value = false
   }

@@ -13,6 +13,8 @@ export const useAnalyticsDashboardStore = defineStore('analyticsDashboard', () =
   const loading = ref(false)
   const loaded = ref(false)
   const error = ref<string | null>(null)
+  const errorStatus = ref<number | null>(null)
+  const errorRequestId = ref<string | null>(null)
   let seq = 0
 
   const hasData = computed(() => !!summary.value && summary.value.totalTrades > 0)
@@ -30,6 +32,8 @@ export const useAnalyticsDashboardStore = defineStore('analyticsDashboard', () =
     const mine = ++seq
     loading.value = true
     error.value = null
+    errorStatus.value = null
+    errorRequestId.value = null
     try {
       const [s, e, d, b, h] = await Promise.all([
         analyticsApi.summary(accountRef),
@@ -47,7 +51,13 @@ export const useAnalyticsDashboardStore = defineStore('analyticsDashboard', () =
     } catch (err) {
       if (mine !== seq) return
       clear()
-      error.value = err instanceof ApiError ? err.code : 'UNKNOWN'
+      if (err instanceof ApiError) {
+        error.value = err.code
+        errorStatus.value = err.status
+        errorRequestId.value = err.requestId
+      } else {
+        error.value = 'UNKNOWN'
+      }
     } finally {
       if (mine === seq) {
         loading.value = false
@@ -56,5 +66,5 @@ export const useAnalyticsDashboardStore = defineStore('analyticsDashboard', () =
     }
   }
 
-  return { summary, equity, daily, bySymbol, hourly, loading, loaded, error, hasData, isEmpty, load }
+  return { summary, equity, daily, bySymbol, hourly, loading, loaded, error, errorStatus, errorRequestId, hasData, isEmpty, load }
 })

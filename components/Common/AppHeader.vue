@@ -96,6 +96,13 @@
               {{ userRole }}
             </span>
           </div>
+          <NuxtLink
+            to="/activity"
+            class="block w-full text-left px-2.5 py-2 text-xs font-medium rounded-lg text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
+            @click="isUserMenuOpen = false"
+          >
+            {{ t('nav.activity') }}
+          </NuxtLink>
           <button
             type="button"
             class="w-full text-left px-2.5 py-2 text-xs font-medium rounded-lg text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
