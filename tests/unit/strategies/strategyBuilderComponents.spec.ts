@@ -99,6 +99,7 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
     if (dep === './StrategyConditionRow.vue') return extraComponents.StrategyConditionRow ?? StrategyConditionRow
     if (dep === './StrategyRuleGroupEditor.vue') return extraComponents.StrategyRuleGroupEditor ?? StrategyRuleGroupEditor
     if (dep === './StrategyPresetSelector.vue') return { template: '<div />' }
+    if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
     if (dep === './MandateConfirmModal.vue') return { template: '<div />' }
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub

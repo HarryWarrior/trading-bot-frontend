@@ -392,6 +392,12 @@ export const strategiesMessages = {
     'strategies.execution.paper_blocked_badge': '010 Gate Incomplete',
     'strategies.execution.custom_dsl_paper_blocked': 'Custom DSL deployments require passing Spec 010 Promotion Readiness before Start Paper.',
 
+    'strategies.pipeline.built': '1. Built',
+    'strategies.pipeline.backtested': '2. Backtested',
+    'strategies.pipeline.mt5_demo': '3. MT5 Demo',
+    'strategies.pipeline.live': '4. Live',
+    'strategies.pipeline.deploy_to_demo': 'Deploy to MT5 Demo',
+
     'strategies.mandate.title': 'Sign Live Execution Mandate',
     'strategies.mandate.desc': 'Live execution enforces strict daily loss, max lot size (clamped automatically), and account mode matching.',
     'strategies.mandate.trade_mode': 'Expected Account Mode',
@@ -813,6 +819,12 @@ export const strategiesMessages = {
     'strategies.execution.paper_ready_badge': '010 Listo Paper',
     'strategies.execution.paper_blocked_badge': 'Gate 010 Incompleto',
     'strategies.execution.custom_dsl_paper_blocked': 'Los despliegues Custom DSL requieren aprobar la Preparacion Spec 010 antes de Iniciar Paper.',
+
+    'strategies.pipeline.built': '1. Creada',
+    'strategies.pipeline.backtested': '2. Backtested',
+    'strategies.pipeline.mt5_demo': '3. MT5 Demo',
+    'strategies.pipeline.live': '4. Live',
+    'strategies.pipeline.deploy_to_demo': 'Desplegar en MT5 Demo',
 
     'strategies.mandate.title': 'Firmar Mandato de Ejecucion Live',
     'strategies.mandate.desc': 'En live se aplican limites estrictos de perdida diaria, recorte automatico de lotes y modo de cuenta exacto.',

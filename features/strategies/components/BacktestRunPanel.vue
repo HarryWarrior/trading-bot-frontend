@@ -273,9 +273,17 @@
       @inspect-run="$emit('inspect-run', $event)"
       @restore-run-params="handleRestoreFromHistory"
       @toggle-favorite="$emit('toggle-favorite', $event)"
+      @deploy-demo="$emit('deploy-demo', $event)"
     />
 
     <div v-if="selectedRun" class="dub-card p-5 space-y-5">
+      <StrategyPipelineStepper
+        compact
+        :strategy-id="selectedRun.strategyId"
+        :backtested="selectedRun.status === 'completed'"
+        :runs="runs"
+        :deployments="deployments"
+      />
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-start gap-2.5">
           <button
@@ -291,7 +299,7 @@
           </button>
           <div>
             <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey }}
+              {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey || selectedRun.strategyKind || 'custom_dsl' }}
             </h3>
             <p class="text-xs text-zinc-500">
               Status: {{ selectedRun.status }}
@@ -303,6 +311,15 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <AppButton
+            v-if="selectedRun.status === 'completed'"
+            size="xs"
+            variant="primary"
+            data-testid="active-deploy-demo-btn"
+            @click="$emit('deploy-demo', selectedRun)"
+          >
+            {{ t('strategies.pipeline.deploy_to_demo') }}
+          </AppButton>
           <AppButton
             size="xs"
             variant="subtle"
@@ -617,6 +634,7 @@ import type {
   BacktestTrade,
   CandleSymbolInfo,
   CreateBacktestRunInput,
+  Deployment,
   ExecutionGuards,
   PageMeta,
   RiskConfig,
@@ -632,6 +650,7 @@ import type {
   ValidationConfig,
 } from '../types'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
+import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
 import BacktestRiskConfigForm from './BacktestRiskConfigForm.vue'
 import BacktestHistoryPanel from './BacktestHistoryPanel.vue'
 import BacktestValidationSummary from './BacktestValidationSummary.vue'
@@ -658,6 +677,7 @@ const props = withDefaults(defineProps<{
   loadingTradeContext?: boolean
   tradeContextError?: StoreErrorInfo | null
   candleSymbols: CandleSymbolInfo[]
+  deployments?: Deployment[]
   runningAction: boolean
   syncingCandles?: boolean
   candleSyncMessage?: string | null
@@ -665,6 +685,7 @@ const props = withDefaults(defineProps<{
   selectedStrategy: null,
   selectedVersions: () => [],
   catalog: () => [],
+  deployments: () => [],
   selectedRunTradesPagination: null,
   loadingRunTrades: false,
   selectedRunBenchmarks: null,
@@ -700,6 +721,7 @@ const emit = defineEmits<{
     startDate: string
     endDate: string
   }): void
+  (e: 'deploy-demo', run: BacktestRunSummary | BacktestRunDetail): void
 }>()
 
 const { t } = useI18n()

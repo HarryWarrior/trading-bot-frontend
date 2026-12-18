@@ -102,6 +102,7 @@ function compileSfc(source: string, id: string) {
     if (dep === './AppBadge.vue') return AppBadgeStub
     if (dep === './AppTooltip.vue') return { template: '<span />' }
     if (dep === './StrategyPresetSelector.vue') return StrategyPresetSelector
+    if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
     if (dep === './BacktestRiskConfigForm.vue') return BacktestRiskConfigForm
     if (dep === './BacktestHistoryPanel.vue') return BacktestHistoryPanel
     if (dep === './BacktestValidationSummary.vue') return BacktestValidationSummary
