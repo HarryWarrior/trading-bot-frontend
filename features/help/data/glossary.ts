@@ -1,7 +1,7 @@
 import type { HelpTopicEntry, HelpTopicId } from '../types/help'
 
 export const HELP_TOPICS: readonly HelpTopicEntry[] = [
-  // --- Strategies (11) ---
+  // --- Strategies (26) ---
   {
     id: 'sl_mode',
     category: 'strategies',
@@ -244,6 +244,366 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
     example: {
       en: 'Always verify OOS metrics, pessimistic SL-first resolution, and realistic spread/commission before paper trading.',
       es: 'Verifica siempre métricas OOS, resolución pesimista SL-primero y spreads/comisiones reales antes de pasar a paper.',
+    },
+  },
+  {
+    id: 'fast_period',
+    category: 'strategies',
+    title: {
+      en: 'Fast EMA Period',
+      es: 'Periodo EMA Rápida',
+    },
+    summary: {
+      en: 'Number of closed bars used to compute the fast Exponential Moving Average (EMA) that reacts quickly to recent price direction.',
+      es: 'Número de barras cerradas usadas para calcular la Media Móvil Exponencial (EMA) rápida, sensible al impulso reciente.',
+    },
+    whyItMatters: {
+      en: 'Shorter periods trigger earlier entries when momentum shifts, while longer periods reduce whipsaws in choppy markets.',
+      es: 'Periodos más cortos anticipan entradas al girar el impulso; periodos mayores filtran señales falsas en mercados laterales.',
+    },
+    formula: {
+      en: 'Bullish cross when EMA(fast_period) > EMA(slow_period) on bar T',
+      es: 'Cruce alcista cuando EMA(fast_period) > EMA(slow_period) en barra T',
+    },
+    example: {
+      en: 'fast_period = 12 paired with slow_period = 26 captures medium-term swings on M15/H1.',
+      es: 'fast_period = 12 junto a slow_period = 26 captura giros de medio plazo en M15/H1.',
+    },
+  },
+  {
+    id: 'slow_period',
+    category: 'strategies',
+    title: {
+      en: 'Slow EMA Period',
+      es: 'Periodo EMA Lenta',
+    },
+    summary: {
+      en: 'Number of closed bars used to compute the slow baseline EMA representing the broader trend direction.',
+      es: 'Número de barras cerradas usadas para calcular la EMA lenta base que define la tendencia principal.',
+    },
+    whyItMatters: {
+      en: 'Must exceed fast_period so crossovers reflect genuine trend transitions rather than single-bar noise.',
+      es: 'Debe superar a fast_period para que los cruces reflejen cambios reales de tendencia y no ruido de una vela.',
+    },
+    formula: {
+      en: 'Trend bias = sign(EMA(fast_period) − EMA(slow_period))',
+      es: 'Sesgo tendencial = signo(EMA(fast_period) − EMA(slow_period))',
+    },
+    example: {
+      en: 'slow_period = 26 or 50 filters short pullbacks and keeps trades aligned with the primary swing.',
+      es: 'slow_period = 26 o 50 filtra retrocesos cortos y mantiene las operaciones a favor del movimiento principal.',
+    },
+  },
+  {
+    id: 'atr_period',
+    category: 'strategies',
+    title: {
+      en: 'ATR Period',
+      es: 'Periodo ATR',
+    },
+    summary: {
+      en: 'Lookback window of bars used to calculate Average True Range (ATR), measuring typical price volatility per candle.',
+      es: 'Ventana de barras usada para calcular el Average True Range (ATR), que mide la volatilidad típica por vela.',
+    },
+    whyItMatters: {
+      en: 'ATR scales stop-loss and take-profit distances to current market conditions instead of relying on rigid fixed pips.',
+      es: 'El ATR adapta las distancias de stop-loss y take-profit a la volatilidad actual en lugar de usar pips rígidos.',
+    },
+    formula: {
+      en: 'ATR(N) = Moving Average of True Range over N closed bars',
+      es: 'ATR(N) = Media móvil del Rango Verdadero sobre N barras cerradas',
+    },
+    example: {
+      en: 'atr_period = 14 is the standard two-week/14-bar baseline across FX and gold timeframes.',
+      es: 'atr_period = 14 es la referencia estándar de 14 velas en divisas y oro.',
+    },
+  },
+  {
+    id: 'sl_atr_mult',
+    category: 'strategies',
+    title: {
+      en: 'Stop-Loss ATR Multiplier',
+      es: 'Multiplicador ATR de Stop-Loss',
+    },
+    summary: {
+      en: 'Multiplies the current ATR value to determine how far the protective Stop-Loss is placed from the entry price.',
+      es: 'Multiplica el valor actual del ATR para definir a qué distancia de la entrada se coloca el Stop-Loss protector.',
+    },
+    whyItMatters: {
+      en: 'Too small (< 1.0) gets clipped by normal candle wicks; too large widens per-trade dollar risk and reduces lot size.',
+      es: 'Un valor muy bajo (< 1.0) salta por mechas normales; uno muy alto amplía la distancia de riesgo por operación.',
+    },
+    formula: {
+      en: 'SL Distance = ATR(atr_period) × sl_atr_mult',
+      es: 'Distancia SL = ATR(atr_period) × sl_atr_mult',
+    },
+    example: {
+      en: 'If ATR(14) = 0.0012 (12 pips) and sl_atr_mult = 1.5, SL is placed 18 pips away.',
+      es: 'Si ATR(14) = 0.0012 (12 pips) y sl_atr_mult = 1.5, el SL se coloca a 18 pips.',
+    },
+  },
+  {
+    id: 'tp_atr_mult',
+    category: 'strategies',
+    title: {
+      en: 'Take-Profit ATR Multiplier',
+      es: 'Multiplicador ATR de Take-Profit',
+    },
+    summary: {
+      en: 'Multiplies the current ATR value to place the Take-Profit target when the strategy uses volatility-based targets.',
+      es: 'Multiplica el ATR actual para situar el objetivo Take-Profit cuando la plantilla usa metas basadas en volatilidad.',
+    },
+    whyItMatters: {
+      en: 'Should exceed sl_atr_mult to maintain a positive Risk:Reward ratio on winning trades.',
+      es: 'Conviene que supere a sl_atr_mult para mantener un ratio Riesgo:Beneficio favorable en operaciones ganadoras.',
+    },
+    formula: {
+      en: 'TP Distance = ATR(atr_period) × tp_atr_mult',
+      es: 'Distancia TP = ATR(atr_period) × tp_atr_mult',
+    },
+    example: {
+      en: 'With ATR = 12 pips, sl_atr_mult = 1.5, and tp_atr_mult = 3.0, SL is 18 pips and TP is 36 pips (2:1 R:R).',
+      es: 'Con ATR = 12 pips, sl_atr_mult = 1.5 y tp_atr_mult = 3.0, el SL es 18 pips y el TP 36 pips (2:1 R:R).',
+    },
+  },
+  {
+    id: 'volume_lots',
+    category: 'strategies',
+    title: {
+      en: 'Base Order Volume (Lots)',
+      es: 'Volumen Base de Orden (Lotes)',
+    },
+    summary: {
+      en: 'Default position size in standard lots (1.00 = 100,000 base units in FX) used when the template sizes trades directly.',
+      es: 'Tamaño de posición por defecto en lotes estándar (1.00 = 100,000 unidades en FX) cuando la plantilla dimensiona directo.',
+    },
+    whyItMatters: {
+      en: 'Directly scales profit, drawdown, and margin usage; note that Risk Config sizing modes (Risk % / Fixed USD) override this when selected.',
+      es: 'Escala directamente el beneficio, el drawdown y el margen; si eliges Riesgo % o USD Fijo en Gestión de Riesgo, ese modo prevalece.',
+    },
+    formula: {
+      en: '0.01 = 1 micro-lot (~$0.10/pip) · 0.10 = 1 mini-lot (~$1/pip) · 1.00 = 1 standard lot (~$10/pip)',
+      es: '0.01 = 1 micro-lote (~$0.10/pip) · 0.10 = 1 mini-lote (~$1/pip) · 1.00 = 1 lote estándar (~$10/pip)',
+    },
+    example: {
+      en: 'On a $5,000 account, volume_lots = 0.10 risks ~$20 on a 20-pip EURUSD stop (0.4% of equity).',
+      es: 'En una cuenta de $5,000, volume_lots = 0.10 arriesga ~$20 con un stop de 20 pips en EURUSD (0.4% de equidad).',
+    },
+  },
+  {
+    id: 'point',
+    category: 'strategies',
+    title: {
+      en: 'Instrument Point Size',
+      es: 'Tamaño de Punto del Instrumento',
+    },
+    summary: {
+      en: 'Smallest price increment (tick/point) quoted by your broker for the selected symbol, used to convert pips and spread points into price.',
+      es: 'Incremento mínimo de precio (punto) cotizado por el broker para el símbolo elegido, usado para convertir pips y puntos a precio.',
+    },
+    whyItMatters: {
+      en: 'Entering the wrong point size mis-scales pip-based stops and spread filters by 10× or 100× across FX, JPY pairs, and metals.',
+      es: 'Usar un punto incorrecto desescala stops en pips y filtros de spread por 10× o 100× entre pares FX, JPY y metales.',
+    },
+    formula: {
+      en: '1 pip = 10 × point (5-digit FX: 1 pip = 0.00010 when point = 0.00001)',
+      es: '1 pip = 10 × point (FX 5 dígitos: 1 pip = 0.00010 cuando point = 0.00001)',
+    },
+    example: {
+      en: '5-digit EURUSD/GBPUSD = 0.00001 · 3-digit USDJPY = 0.001 · XAUUSD (2-decimal Gold) = 0.01.',
+      es: 'EURUSD/GBPUSD (5 decimales) = 0.00001 · USDJPY (3 decimales) = 0.001 · XAUUSD (Oro 2 decimales) = 0.01.',
+    },
+  },
+  {
+    id: 'rsi_period',
+    category: 'strategies',
+    title: {
+      en: 'RSI Period',
+      es: 'Periodo RSI',
+    },
+    summary: {
+      en: 'Number of closed candles used to compute Wilder’s Relative Strength Index (0–100 momentum oscillator).',
+      es: 'Número de velas cerradas para calcular el Índice de Fuerza Relativa (RSI, oscilador de impulso de 0 a 100).',
+    },
+    whyItMatters: {
+      en: 'Shorter RSI periods (7–9) react fast to reversals; standard 14 balances responsiveness and false-signal filtering.',
+      es: 'Periodos cortos (7–9) reaccionan rápido a giros; el estándar 14 equilibra sensibilidad y filtro de ruido.',
+    },
+    formula: {
+      en: 'RSI = 100 − (100 / (1 + AvgGain(N) / AvgLoss(N)))',
+      es: 'RSI = 100 − (100 / (1 + GananciaMedia(N) / PérdidaMedia(N)))',
+    },
+    example: {
+      en: 'rsi_period = 14 evaluates the last 14 closed candles on bar T before executing on bar T+1.',
+      es: 'rsi_period = 14 evalúa las últimas 14 velas cerradas en barra T antes de ejecutar en barra T+1.',
+    },
+  },
+  {
+    id: 'oversold',
+    category: 'strategies',
+    title: {
+      en: 'RSI Oversold Threshold',
+      es: 'Umbral de Sobreventa RSI',
+    },
+    summary: {
+      en: 'Lower RSI level below which price is treated as stretched downward, arming mean-reversion long signals.',
+      es: 'Nivel inferior del RSI por debajo del cual el precio se considera sobreextendido a la baja para buscar compras por reversión.',
+    },
+    whyItMatters: {
+      en: 'Lower thresholds (e.g. 20–25) fire fewer, higher-extremity bounce setups; higher thresholds (35) trigger more frequent entries.',
+      es: 'Umbrales bajos (ej. 20–25) filtran solo rebotes extremos; umbrales altos (35) generan más entradas frecuentes.',
+    },
+    formula: {
+      en: 'Long mean-reversion signal when RSI(T) ≤ oversold (or crosses back above)',
+      es: 'Señal larga de reversión cuando RSI(T) ≤ oversold (o cruza al alza)',
+    },
+    example: {
+      en: 'Setting oversold = 30 means a buy setup triggers only when RSI drops to 30 or below.',
+      es: 'Fijar oversold = 30 activa compras únicamente cuando el RSI cae a 30 o menos.',
+    },
+  },
+  {
+    id: 'overbought',
+    category: 'strategies',
+    title: {
+      en: 'RSI Overbought Threshold',
+      es: 'Umbral de Sobrecompra RSI',
+    },
+    summary: {
+      en: 'Upper RSI level above which price is treated as stretched upward, arming mean-reversion short signals.',
+      es: 'Nivel superior del RSI por encima del cual el precio se considera sobreextendido al alza para buscar ventas por reversión.',
+    },
+    whyItMatters: {
+      en: 'Prevents shorting strong mid-trend rallies too early when set appropriately high (70–80).',
+      es: 'Evita vender demasiado pronto en subidas tendenciales si se ajusta suficientemente alto (70–80).',
+    },
+    formula: {
+      en: 'Short mean-reversion signal when RSI(T) ≥ overbought (or crosses back below)',
+      es: 'Señal corta de reversión cuando RSI(T) ≥ overbought (o cruza a la baja)',
+    },
+    example: {
+      en: 'With oversold = 30 and overbought = 70, the bot ignores neutral 31–69 readings.',
+      es: 'Con oversold = 30 y overbought = 70, el bot ignora lecturas neutrales entre 31 y 69.',
+    },
+  },
+  {
+    id: 'box_start_utc',
+    category: 'strategies',
+    title: {
+      en: 'Range Box Start (UTC Hour)',
+      es: 'Inicio Caja de Rango (Hora UTC)',
+    },
+    summary: {
+      en: 'UTC hour (0–23) when the strategy begins recording the pre-session consolidation high and low.',
+      es: 'Hora UTC (0–23) en la que la estrategia empieza a registrar el máximo y mínimo del rango previo a la sesión.',
+    },
+    whyItMatters: {
+      en: 'Defines the quiet Asian/pre-London range whose boundaries act as breakout triggers once London liquidity opens.',
+      es: 'Define el rango tranquilo asiático/pre-Londres cuyos bordes servirán de niveles de ruptura al abrir Londres.',
+    },
+    formula: {
+      en: 'Box High/Low computed over bars with hour ∈ [box_start_utc, box_end_utc)',
+      es: 'Máx/Mín de Caja calculado sobre barras con hora ∈ [box_start_utc, box_end_utc)',
+    },
+    example: {
+      en: 'box_start_utc = 0 and box_end_utc = 7 builds the 00:00–07:00 UTC Asian session box.',
+      es: 'box_start_utc = 0 y box_end_utc = 7 construye la caja asiática de 00:00 a 07:00 UTC.',
+    },
+  },
+  {
+    id: 'box_end_utc',
+    category: 'strategies',
+    title: {
+      en: 'Range Box End (UTC Hour)',
+      es: 'Fin Caja de Rango (Hora UTC)',
+    },
+    summary: {
+      en: 'UTC hour (0–23) when the consolidation range locks and breakout levels are finalized.',
+      es: 'Hora UTC (0–23) en la que se cierra la caja de consolidación y quedan fijados los niveles de ruptura.',
+    },
+    whyItMatters: {
+      en: 'Must align with or precede trade_start_utc so the breakout window only trades a completed, causal box.',
+      es: 'Debe coincidir o preceder a trade_start_utc para operar únicamente rupturas de una caja ya cerrada y causal.',
+    },
+    formula: {
+      en: 'Breakout active only after bar timestamp hour ≥ box_end_utc',
+      es: 'Ruptura activa solo cuando la hora de la barra ≥ box_end_utc',
+    },
+    example: {
+      en: 'box_end_utc = 7 locks the overnight range right before the 07:00–08:00 UTC London open.',
+      es: 'box_end_utc = 7 fija el rango nocturno justo antes de la apertura de Londres (07:00–08:00 UTC).',
+    },
+  },
+  {
+    id: 'trade_start_utc',
+    category: 'strategies',
+    title: {
+      en: 'Trading Window Start (UTC Hour)',
+      es: 'Inicio Ventana de Trading (Hora UTC)',
+    },
+    summary: {
+      en: 'Earliest UTC hour (0–23) at which the template is permitted to trigger new breakout entries.',
+      es: 'Primera hora UTC (0–23) a partir de la cual la plantilla puede abrir nuevas entradas de ruptura.',
+    },
+    whyItMatters: {
+      en: 'Focuses entries on high-liquidity session opens (London/NY) instead of thin overnight spreads.',
+      es: 'Concentra las entradas en aperturas de alta liquidez (Londres/NY) evitando spreads amplios nocturnos.',
+    },
+    formula: {
+      en: 'Allow new entries when trade_start_utc ≤ bar_hour_utc < trade_end_utc',
+      es: 'Permitir nuevas entradas cuando trade_start_utc ≤ hora_utc < trade_end_utc',
+    },
+    example: {
+      en: 'trade_start_utc = 7 aligns entries with the Frankfurt/London open.',
+      es: 'trade_start_utc = 7 alinea las entradas con la apertura de Fráncfort y Londres.',
+    },
+  },
+  {
+    id: 'trade_end_utc',
+    category: 'strategies',
+    title: {
+      en: 'Trading Window End (UTC Hour)',
+      es: 'Fin Ventana de Trading (Hora UTC)',
+    },
+    summary: {
+      en: 'Cutoff UTC hour (0–23) after which the template stops opening new breakout trades for the day.',
+      es: 'Hora límite UTC (0–23) tras la cual la plantilla deja de abrir nuevas rupturas durante el día.',
+    },
+    whyItMatters: {
+      en: 'Prevents late-session breakouts from entering right before NY close and illiquid rollover.',
+      es: 'Evita entrar en rupturas tardías justo antes del cierre de Nueva York y del rollover con poca liquidez.',
+    },
+    formula: {
+      en: 'No new entries once bar_hour_utc ≥ trade_end_utc',
+      es: 'Sin nuevas entradas cuando hora_utc ≥ trade_end_utc',
+    },
+    example: {
+      en: 'trade_start_utc = 7 and trade_end_utc = 16 restricts entries to the London–NY core session.',
+      es: 'trade_start_utc = 7 y trade_end_utc = 16 limita entradas al núcleo de la sesión Londres–NY.',
+    },
+  },
+  {
+    id: 'sl_pips_cap',
+    category: 'strategies',
+    title: {
+      en: 'Max Stop-Loss Cap (Pips)',
+      es: 'Tope Máximo de Stop-Loss (Pips)',
+    },
+    summary: {
+      en: 'Upper ceiling in pips on the Stop-Loss distance derived from the opposite side of the breakout box.',
+      es: 'Límite superior en pips para la distancia del Stop-Loss calculada desde el borde opuesto de la caja de ruptura.',
+    },
+    whyItMatters: {
+      en: 'Caps downside risk on unusually wide range days so a single breakout stop cannot exceed your planned risk.',
+      es: 'Limita la pérdida en días de rango inusualmente amplio para que un stop no dispare el riesgo previsto.',
+    },
+    formula: {
+      en: 'Effective SL Pips = min(Box Width Pips, sl_pips_cap)',
+      es: 'SL Efectivo en Pips = min(Ancho Caja en Pips, sl_pips_cap)',
+    },
+    example: {
+      en: 'If the Asian box spans 45 pips and sl_pips_cap = 25, the stop is capped at 25 pips.',
+      es: 'Si la caja asiática mide 45 pips y sl_pips_cap = 25, el stop queda acotado a 25 pips.',
     },
   },
 

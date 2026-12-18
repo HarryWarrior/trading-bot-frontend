@@ -22,7 +22,11 @@ vi.mock('~/features/strategies/api/backtesterApi', () => ({
     createRun: vi.fn(),
     listRuns: vi.fn(),
     getRun: vi.fn(),
+    setRunFavorite: vi.fn(),
     listRunTrades: vi.fn(),
+    getRunBenchmarks: vi.fn(),
+    getRunCostSensitivity: vi.fn(),
+    getTradeChartContext: vi.fn(),
   },
 }))
 vi.mock('~/features/strategies/api/executionApi', () => ({
@@ -83,8 +87,22 @@ const makeRun = (overrides: Record<string, unknown> = {}) => ({
   reconciliationDelta: 0,
   errorMessage: null,
   metrics: null,
+  validationMode: 'single',
+  warnings: [],
+  dataIntegrityPassed: null,
+  representativePicks: null,
+  isFavorite: false,
+  startDate: null,
+  endDate: null,
   params: {},
   equityCurve: [],
+  riskConfig: null,
+  executionGuards: null,
+  validationConfig: null,
+  symbolSpec: null,
+  dataIntegrity: null,
+  isMetrics: null,
+  oosMetrics: null,
   createdAt: '2026-03-02T12:00:00Z',
   startedAt: null,
   completedAt: null,
@@ -190,7 +208,7 @@ describe('useStrategiesStore', () => {
     await vi.advanceTimersByTimeAsync(800)
     expect(store.selectedRun?.status).toBe('completed')
     expect(store.selectedRun?.progressPct).toBe(100)
-    expect(bApi.listRunTrades).toHaveBeenCalledWith('r-async')
+    expect(bApi.listRunTrades).toHaveBeenCalledWith('r-async', 1, 20)
     expect(bApi.listCandleSymbols).toHaveBeenCalledTimes(1)
     expect(store.selectedRunTrades).toHaveLength(1)
     expect(store.candleSymbols).toEqual([dataset])
@@ -443,5 +461,142 @@ describe('useStrategiesStore', () => {
     await vi.advanceTimersByTimeAsync(85 * 800)
     expect(bApi.getRun).toHaveBeenCalledTimes(85)
     expect(store.selectedRun?.status).toBe('completed')
+  })
+
+  it('lazily fetches benchmarks/costSensitivity on inspectRun and caches trade chart context in Map', async () => {
+    const completed = makeRun({ id: 'r-010', status: 'completed', progressPct: 100 })
+    const bench = { runId: 'r-010', dataIntegrity: null, benchmarkSuite: null, periodStability: null }
+    const cost = { runId: 'r-010', costSensitivity: null }
+    const ctx60 = {
+      trade: {
+        tradeNumber: 2, symbol: 'EURUSD', side: 'BUY', volumeLots: 0.1,
+        entryTime: '2026-03-02T12:00:00Z', exitTime: '2026-03-02T14:00:00Z',
+        entryPrice: 1.085, exitPrice: 1.09, slPrice: 1.083, initialSl: 1.083, finalSl: 1.085,
+        tpPrice: 1.09, beTriggeredAt: '2026-03-02T13:00:00Z', initialRiskUsd: 20, rMultiple: 2.5,
+        grossPnl: 50, commission: 0.7, swapUsd: 0, netPnl: 49.3, exitReason: 'TP', intraBarAmbiguous: false,
+      },
+      bars: [{ time: '2026-03-02T12:00:00Z', open: 1.085, high: 1.086, low: 1.084, close: 1.0855, volume: 100 }],
+      entryBarIndex: 0,
+      exitBarIndex: 0,
+      windowTruncated: false,
+      anchorGapBars: 0,
+    }
+    const ctx120 = { ...ctx60, windowTruncated: true, anchorGapBars: 15 }
+
+    bApi.getRun.mockResolvedValue(completed)
+    bApi.listRunTrades.mockResolvedValue(page([]))
+    bApi.getRunBenchmarks.mockResolvedValue(bench)
+    bApi.getRunCostSensitivity.mockResolvedValue(cost)
+    bApi.getTradeChartContext.mockResolvedValueOnce(ctx60).mockResolvedValueOnce(ctx120)
+
+    const store = useStrategiesStore()
+    await store.inspectRun('r-010')
+    await Promise.resolve()
+
+    expect(bApi.getRunBenchmarks).toHaveBeenCalledWith('r-010')
+    expect(bApi.getRunCostSensitivity).toHaveBeenCalledWith('r-010')
+    expect(store.selectedRunBenchmarks).toEqual(bench)
+    expect(store.selectedRunCostSensitivity).toEqual(cost)
+
+    // First call fetches from API and caches
+    const first = await store.loadTradeContext('r-010', 2, 60, 30)
+    expect(first).toEqual(ctx60)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(1)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledWith('r-010', 2, 60, 30)
+
+    // Second call with same key hits Map cache (zero HTTP calls)
+    const second = await store.loadTradeContext('r-010', 2, 60, 30)
+    expect(second).toEqual(ctx60)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(1)
+    expect(store.activeTradeContext).toEqual(ctx60)
+
+    // Expanded context (120/80) uses distinct cache key and fetches
+    const expanded = await store.loadTradeContext('r-010', 2, 120, 80)
+    expect(expanded).toEqual(ctx120)
+    expect(bApi.getTradeChartContext).toHaveBeenCalledTimes(2)
+    expect(bApi.getTradeChartContext).toHaveBeenLastCalledWith('r-010', 2, 120, 80)
+
+    // Error handling preserves requestId in tradeContextError
+    bApi.getTradeChartContext.mockRejectedValueOnce(
+      new ApiError('NOT_FOUND', 'Trade not found', 404, undefined, 'req-xyz-123'),
+    )
+    const failed = await store.loadTradeContext('r-010', 99, 60, 30)
+    expect(failed).toBeNull()
+    expect(store.tradeContextError).toEqual({
+      code: 'NOT_FOUND',
+      message: 'Trade not found',
+      status: 404,
+      requestId: 'req-xyz-123',
+    })
+
+    // resetUserStores clears all Spec 010 inspector & benchmark state
+    resetUserStores()
+    expect(store.selectedRunBenchmarks).toBeNull()
+    expect(store.selectedRunCostSensitivity).toBeNull()
+    expect(store.tradeContextCache.size).toBe(0)
+    expect(store.activeTradeContext).toBeNull()
+    expect(store.tradeContextError).toBeNull()
+    expect(store.selectedRunTradesPagination).toBeNull()
+    expect(store.loadingRunTrades).toBe(false)
+  })
+
+  it('paginates run trades with pageSize=20, toggles favorites, and updates activeVersion on addVersion', async () => {
+    const completed = makeRun({ id: 'r-page', status: 'completed', progressPct: 100, isFavorite: false })
+    const page1 = {
+      items: [{ tradeNumber: 1, symbol: 'EURUSD', side: 'BUY', volumeLots: 0.1, entryTime: 't1', entryPrice: 1.1, exitTime: 't2', exitPrice: 1.11, sl: null, tp: null, exitReason: 'TP', grossPnl: 10, commission: 0.7, netPnl: 9.3, intraBarAmbiguous: false, initialSl: null, finalSl: null, initialRiskUsd: null, rMultiple: null, swapUsd: 0, beTriggeredAt: null }],
+      pagination: { page: 1, pageSize: 20, totalItems: 35, totalPages: 2, hasNext: true, hasPrev: false },
+    }
+    const page2 = {
+      items: [{ tradeNumber: 21, symbol: 'EURUSD', side: 'SELL', volumeLots: 0.1, entryTime: 't3', entryPrice: 1.11, exitTime: 't4', exitPrice: 1.10, sl: null, tp: null, exitReason: 'TP', grossPnl: 10, commission: 0.7, netPnl: 9.3, intraBarAmbiguous: false, initialSl: null, finalSl: null, initialRiskUsd: null, rMultiple: null, swapUsd: 0, beTriggeredAt: null }],
+      pagination: { page: 2, pageSize: 20, totalItems: 35, totalPages: 2, hasNext: false, hasPrev: true },
+    }
+    bApi.getRun.mockResolvedValue(completed)
+    bApi.listRunTrades.mockResolvedValueOnce(page1).mockResolvedValueOnce(page2)
+    bApi.getRunBenchmarks.mockResolvedValue(null)
+    bApi.getRunCostSensitivity.mockResolvedValue(null)
+
+    const store = useStrategiesStore()
+    await store.inspectRun('r-page')
+    expect(bApi.listRunTrades).toHaveBeenCalledWith('r-page', 1, 20)
+    expect(store.selectedRunTradesPagination).toEqual(page1.pagination)
+    expect(store.selectedRunTrades).toHaveLength(1)
+
+    await store.loadRunTradesPage('r-page', 2, 20)
+    expect(bApi.listRunTrades).toHaveBeenLastCalledWith('r-page', 2, 20)
+    expect(store.selectedRunTradesPagination?.page).toBe(2)
+    expect(store.selectedRunTrades[0].tradeNumber).toBe(21)
+    expect(store.loadingRunTrades).toBe(false)
+
+    // Toggle favorite updates both runs[] and selectedRun
+    const favorited = { ...completed, isFavorite: true }
+    bApi.setRunFavorite.mockResolvedValueOnce(favorited)
+    await store.toggleRunFavorite('r-page', true)
+    expect(bApi.setRunFavorite).toHaveBeenCalledWith('r-page', true)
+    expect(store.runs.find((r) => r.id === 'r-page')?.isFavorite).toBe(true)
+    expect(store.selectedRun?.isFavorite).toBe(true)
+
+    // addVersion forwards riskConfig/executionGuards and bumps activeVersion on strategies & selectedStrategy
+    store.strategies = [
+      { id: 's1', name: 'Trend', templateKey: 'ema_atr_trend', description: null, activeVersion: 1, createdAt: 'c', updatedAt: 'u' },
+    ]
+    store.selectedStrategy = store.strategies[0]
+    const v2 = {
+      id: 'v2',
+      strategyId: 's1',
+      versionNumber: 2,
+      templateKey: 'ema_atr_trend',
+      params: { fast_period: 14 },
+      causalityMode: 'closed_bar_t_to_t_plus_1',
+      notes: 'Better fast period',
+      riskConfig: null,
+      executionGuards: null,
+      createdAt: '2026-12-18T00:00:00Z',
+    }
+    sApi.addVersion.mockResolvedValueOnce(v2)
+    await store.addVersion('s1', { fast_period: 14 }, 'Better fast period', { riskConfig: null, executionGuards: null })
+    expect(sApi.addVersion).toHaveBeenCalledWith('s1', { fast_period: 14 }, 'Better fast period', { riskConfig: null, executionGuards: null })
+    expect(store.strategies[0].activeVersion).toBe(2)
+    expect(store.selectedStrategy?.activeVersion).toBe(2)
+    expect(store.selectedVersions[0].id).toBe('v2')
   })
 })

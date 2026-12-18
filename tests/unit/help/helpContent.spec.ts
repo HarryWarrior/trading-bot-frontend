@@ -12,7 +12,7 @@ import { useI18nStore } from '~/stores/i18n'
 import { createPinia, setActivePinia } from 'pinia'
 
 const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
-  // strategies (11)
+  // strategies (26)
   'sl_mode',
   'target_rr',
   'be_trigger_r',
@@ -24,6 +24,21 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
   'sqn',
   'quantifiability_score',
   'in_sample_bias',
+  'fast_period',
+  'slow_period',
+  'atr_period',
+  'sl_atr_mult',
+  'tp_atr_mult',
+  'volume_lots',
+  'point',
+  'rsi_period',
+  'oversold',
+  'overbought',
+  'box_start_utc',
+  'box_end_utc',
+  'trade_start_utc',
+  'trade_end_utc',
+  'sl_pips_cap',
   // mt5 (4)
   'ingest_token',
   'allow_webrequest',
@@ -42,7 +57,7 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
 ]
 
 describe('help dictionary & tours EN/ES completeness', () => {
-  it('covers all 23 required glossary topics with non-empty EN and ES translations', () => {
+  it('covers all 38 required glossary topics with non-empty EN and ES translations', () => {
     expect(HELP_TOPICS.length).toBeGreaterThanOrEqual(REQUIRED_TOPIC_IDS.length)
 
     for (const id of REQUIRED_TOPIC_IDS) {

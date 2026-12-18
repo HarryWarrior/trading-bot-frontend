@@ -1,3 +1,10 @@
+import type {
+  ExecutionGuards,
+  MarketRegime,
+  RiskConfig,
+  ValidationConfig,
+} from '../types'
+
 export const STRATEGY_ERROR_CODES = [
   'PROMOTION_GATE_REJECTED',
   'ACCOUNT_MODE_MISMATCH',
@@ -28,6 +35,74 @@ export const deploymentStatusVariant = (status: string): 'success' | 'warning' |
   return 'neutral'
 }
 
+export const resolveMarketRegimeVariant = (
+  regime: MarketRegime | string | null | undefined,
+): 'info' | 'warning' | 'primary' | 'neutral' => {
+  if (regime === 'trend') return 'info'
+  if (regime === 'range') return 'warning'
+  if (regime === 'session_breakout') return 'primary'
+  return 'neutral'
+}
+
+export const createDefaultRiskConfig = (override?: RiskConfig | null): RiskConfig => ({
+  slMode: override?.slMode ?? 'atr_multiple',
+  slAtrMult: override?.slAtrMult ?? (override?.slMode === 'pips' ? null : 1.5),
+  slPips: override?.slPips ?? (override?.slMode === 'pips' ? 20 : null),
+  tpMode: override?.tpMode ?? 'rr_multiple',
+  targetRr: override?.targetRr ?? (override?.tpMode && override.tpMode !== 'rr_multiple' ? null : 2.0),
+  tpAtrMult: override?.tpAtrMult ?? null,
+  tpPips: override?.tpPips ?? null,
+  sizingMode: override?.sizingMode ?? 'fixed_lots',
+  fixedLots: override?.fixedLots ?? (override?.sizingMode && override.sizingMode !== 'fixed_lots' ? null : 0.1),
+  riskPct: override?.riskPct ?? null,
+  riskUsd: override?.riskUsd ?? null,
+  beTriggerR: override?.beTriggerR ?? null,
+  beOffsetPips: override?.beOffsetPips ?? 0,
+  trailMode: override?.trailMode ?? 'none',
+  trailAtrMult: override?.trailAtrMult ?? null,
+  trailRMult: override?.trailRMult ?? null,
+})
+
+export const createDefaultExecutionGuards = (): ExecutionGuards => ({
+  sessionStartUtc: null,
+  sessionEndUtc: null,
+  maxSpreadPips: null,
+  maxSpreadToSlRatio: 0.15,
+})
+
+export const createDefaultValidationConfig = (): ValidationConfig => ({
+  validationMode: 'single',
+  oosRatio: 0.3,
+  valRatio: 0.15,
+  walkForwardFolds: 4,
+  embargoBars: 24,
+  missingFillPolicy: 'none',
+  benchmarkConfig: {
+    includeBuyAndHold: true,
+    randomTrials: 200,
+    randomSeedBase: 1000,
+  },
+  costSweepMultipliers: [0, 1.0, 1.5, 2.0, 3.0],
+  bootstrapBlocks: null,
+  effectiveTrialsCount: null,
+})
+
+export const buildTradeContextCacheKey = (
+  runId: string,
+  tradeNumber: number,
+  barsBefore = 60,
+  barsAfter = 30,
+): string => `${runId}:${tradeNumber}:${barsBefore}:${barsAfter}`
+
+export const formatNullableMetric = (
+  val: number | null | undefined,
+  digits = 2,
+  suffix = '',
+): string => {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '—'
+  return `${val.toFixed(digits)}${suffix}`
+}
+
 export const BACKTEST_DATE_PRESETS = ['1D', '1W', '1M', '3M', '1Y', 'All'] as const
 export type BacktestDatePreset = (typeof BACKTEST_DATE_PRESETS)[number]
 
@@ -40,6 +115,18 @@ export const toDateOnly = (iso: string | null | undefined): string => {
     if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10)
   }
   return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : ''
+}
+
+export const formatRunExecutionTime = (iso: string | null | undefined): string => {
+  if (!iso) return '—'
+  const trimmed = iso.trim()
+  if (!trimmed) return '—'
+  const normalized = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(trimmed)
+    ? `${trimmed.replace(' ', 'T')}Z`
+    : trimmed
+  const parsed = new Date(normalized)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return `${parsed.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 const subtractMonthsUtc = (date: Date, months: number): Date => {
