@@ -96,4 +96,9 @@
 
 ## Rulings
 
-*(None yet — record any execution deviations here.)*
+1. **i18n Module Location (R1):** All EN/ES copy lives in `features/strategies/composables/messages.ts` and `features/mt5-connection/composables/messages.ts` (spread into `stores/i18n.ts`), not `i18n/locales/*.json`. `useI18n().t()` performs direct key lookup without placeholder interpolation, so dynamic version numbers (`vN+1`) and counts are composed in templates around translated prefix/suffix keys.
+2. **Test Directory Placement (R2):** `vitest.config.ts` discovers `tests/unit/**/*.spec.ts`. All Spec `016` tests are placed under `tests/unit/strategies/`, `tests/unit/help/`, and `tests/unit/mt5-connection/` rather than `features/strategies/tests/`.
+3. **Design System Primitives (R3):** `components/Common/` has no `AppCard.vue` and `tests/unit/component-registration.spec.ts` enforces that every `<App*>` tag matches an existing primitive. Feature cards use `<div class="dub-card ...">` matching `DeploymentPanel.vue`.
+4. **Cross-Feature Barrel Imports (R4):** `features/strategies/` imports `BridgeAccount`, `BridgeSymbolSpec`, and `bridgeApi` exclusively from `~/features/mt5-connection` (`features/mt5-connection/index.ts`), never from internal `api/` files.
+5. **Hexagonal & Safety Invariants (R5):** Zero `$fetch` or `useApiClient(` calls inside `.vue` components, zero `Math.random` usage (bar close countdown is deterministic UTC arithmetic), and zero hardcoded strategy keys/symbols/timeframes/exit numbers outside dynamic rendering of `RiskConfig` and `ExecutionGuards`.
+6. **Locked Decisions D1–D4 (R6):** `isPromotionEligible` enforces `dep.mode === 'broker_demo' && dep.paperTradesCount >= dep.minPaperTrades && !dep.hasUnresolvedMismatch` (D1); `BrokerDemoLaunchModal.vue` exposes opt-in `allowMinLotFloorOverride` defaulting to `false` (D2); concurrent bots are isolated by per-deployment `magicNumber` (D3); and `Mt5BridgeSetupSteps.vue` + EN/ES `mt5Messages` document EA v2.1 `AllowDemoExecution = true` and `AllowRealAccountExecution = false` (D4).
