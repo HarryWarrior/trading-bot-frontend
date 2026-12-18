@@ -105,6 +105,7 @@
       @clear-trade-inspector="clearTradeInspector"
       @import-csv="onImportCsv"
       @sync-candles="onSyncCandles"
+      @deploy-demo="onOpenDemoWizard"
     />
 
     <DeploymentPanel
@@ -128,6 +129,29 @@
       @load-events="loadEvents"
       @check-promotion-readiness="onCheckPromotionReadiness"
     />
+
+    <BrokerDemoLaunchModal
+      :is-open="demoWizardRun !== null"
+      :run="wizardResolvedRun"
+      :strategy="wizardStrategy"
+      :pinned-version="wizardPinnedVersion"
+      :bridge-accounts="bridgeAccounts"
+      :bridge-symbols-by-account="bridgeSymbolsByAccount"
+      :active-deployment-id="wizardDeploymentId"
+      :preflight="wizardPreflight"
+      :submitting="runningAction"
+      :loading-symbols="loadingBridgeSymbolsAccount !== null"
+      :loading-preflight="loadingPreflightId !== null"
+      :syncing-warmup="syncingPreflightId !== null"
+      :version-save-required="wizardVersionSaveRequired"
+      @close="closeDemoWizard"
+      @save-version-and-continue="onWizardSaveVersion"
+      @load-account-symbols="loadBridgeAccountSymbols"
+      @prepare-preflight="onWizardPreparePreflight"
+      @refresh-preflight="loadPreflight"
+      @sync-warmup-candles="onWizardSyncWarmup"
+      @launch-demo="onWizardLaunchDemo"
+    />
   </div>
 </template>
 
@@ -144,7 +168,16 @@ import {
   useQuoteStream,
   useStrategies,
 } from '~/features/strategies'
-import type { CreateBacktestRunInput, ExecutionGuards, PromoteLiveInput, RiskConfig } from '~/features/strategies'
+import { useMt5Bridge } from '~/features/mt5-connection'
+import type {
+  BacktestRunDetail,
+  BacktestRunSummary,
+  CreateBacktestRunInput,
+  ExecutionGuards,
+  PromoteLiveInput,
+  RiskConfig,
+  StartBrokerDemoInput,
+} from '~/features/strategies'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -175,6 +208,11 @@ const {
   chainValid,
   lastMismatches,
   capabilities,
+  preflightByDeployment,
+  bridgeSymbolsByAccount,
+  loadingPreflightId,
+  syncingPreflightId,
+  loadingBridgeSymbolsAccount,
   promotionReadinessByVersion,
   checkingPromotionVersionId,
   exportingStrategyId,
@@ -201,6 +239,11 @@ const {
   loadTradeContext,
   stopBacktestPolling,
   createDeployment,
+  createDeploymentFromBacktest,
+  loadPreflight,
+  syncPreflightCandles,
+  startBrokerDemo,
+  loadBridgeAccountSymbols,
   startPaper,
   pauseDeployment,
   stepDeployment,
@@ -211,7 +254,37 @@ const {
   exportStrategyConfig,
 } = useStrategies()
 
+const { accounts: bridgeAccounts, loadAccounts: loadBridgeAccounts } = useMt5Bridge()
+
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
+
+const demoWizardRun = ref<BacktestRunSummary | BacktestRunDetail | null>(null)
+const wizardDeploymentId = ref<string | null>(null)
+const wizardVersionSaveRequired = ref(false)
+const wizardSavedVersionId = ref<string | null>(null)
+
+const wizardResolvedRun = computed(() => {
+  if (!demoWizardRun.value) return null
+  if (selectedRun.value?.id === demoWizardRun.value.id) return selectedRun.value
+  return demoWizardRun.value
+})
+
+const wizardStrategy = computed(() => {
+  const run = wizardResolvedRun.value
+  if (!run) return null
+  return strategies.value.find((s) => s.id === run.strategyId) ?? selectedStrategy.value
+})
+
+const wizardPinnedVersion = computed(() => {
+  const run = wizardResolvedRun.value
+  if (!run) return null
+  const targetVerId = wizardSavedVersionId.value ?? run.strategyVersionId
+  return selectedVersions.value.find((v) => v.id === targetVerId) ?? null
+})
+
+const wizardPreflight = computed(() =>
+  wizardDeploymentId.value ? (preflightByDeployment.value[wizardDeploymentId.value] ?? null) : null,
+)
 
 const strategyBannerMessage = computed(() => {
   const base = t(strategyErrorKey(errorCode.value))
@@ -304,6 +377,105 @@ const onExportStrategy = async (strategyId: string) => {
   const exp = await exportStrategyConfig(strategyId)
   if (exp) {
     downloadJsonFile(buildStrategyExportFilename(exp), serializeStrategyConfigExport(exp))
+  }
+}
+
+const onOpenDemoWizard = async (run: BacktestRunSummary | BacktestRunDetail) => {
+  demoWizardRun.value = run
+  wizardDeploymentId.value = null
+  wizardVersionSaveRequired.value = false
+  wizardSavedVersionId.value = null
+  await Promise.all([
+    loadBridgeAccounts(),
+    selectStrategy(run.strategyId),
+    selectedRun.value?.id === run.id ? Promise.resolve(selectedRun.value) : inspectRun(run.id),
+  ])
+}
+
+const closeDemoWizard = () => {
+  demoWizardRun.value = null
+  wizardDeploymentId.value = null
+  wizardVersionSaveRequired.value = false
+  wizardSavedVersionId.value = null
+}
+
+const onWizardSaveVersion = async (payload: {
+  strategyId: string
+  params: Record<string, number>
+  notes: string | null
+  riskConfig: RiskConfig | null
+  executionGuards: ExecutionGuards | null
+}) => {
+  const ver = await addVersion(payload.strategyId, payload.params, payload.notes, {
+    riskConfig: payload.riskConfig,
+    executionGuards: payload.executionGuards,
+  })
+  if (ver) {
+    wizardSavedVersionId.value = ver.id
+    wizardVersionSaveRequired.value = false
+  }
+}
+
+const onWizardPreparePreflight = async (payload: {
+  runId: string
+  strategyId: string
+  strategyVersionId: string
+  symbol: string
+  timeframe: string
+  accountRef: string
+  name: string
+  brokerSymbol: string
+  minPaperTrades: number
+  allowMinLotFloorOverride: boolean
+  riskConfig: RiskConfig | null
+  executionGuards: ExecutionGuards | null
+  usedSavedOverrideVersion: boolean
+}) => {
+  wizardVersionSaveRequired.value = false
+  const dep = payload.usedSavedOverrideVersion
+    ? await createDeployment({
+        name: payload.name,
+        strategyId: payload.strategyId,
+        strategyVersionId: payload.strategyVersionId,
+        symbol: payload.symbol,
+        timeframe: payload.timeframe,
+        accountRef: payload.accountRef,
+        minPaperTrades: payload.minPaperTrades,
+        modeTarget: 'broker_demo',
+        brokerSymbol: payload.brokerSymbol,
+        baselineBacktestRunId: payload.runId,
+        riskConfig: payload.riskConfig,
+        executionGuards: payload.executionGuards,
+        allowMinLotFloorOverride: payload.allowMinLotFloorOverride,
+      })
+    : await createDeploymentFromBacktest(payload.runId, {
+        accountRef: payload.accountRef,
+        name: payload.name,
+        brokerSymbol: payload.brokerSymbol,
+        minPaperTrades: payload.minPaperTrades,
+        allowMinLotFloorOverride: payload.allowMinLotFloorOverride,
+      })
+
+  if (!dep) {
+    if (errorCode.value === 'VERSION_SAVE_REQUIRED') {
+      wizardVersionSaveRequired.value = true
+    }
+    return
+  }
+  wizardDeploymentId.value = dep.id
+  await loadPreflight(dep.id)
+}
+
+const onWizardSyncWarmup = async (deploymentId: string) => {
+  await syncPreflightCandles(deploymentId)
+  await loadPreflight(deploymentId)
+}
+
+const onWizardLaunchDemo = async (payload: { deploymentId: string; mandate: StartBrokerDemoInput }) => {
+  const launched = await startBrokerDemo(payload.deploymentId, payload.mandate)
+  if (launched) {
+    closeDemoWizard()
+    activeTab.value = 'execution'
   }
 }
 </script>
