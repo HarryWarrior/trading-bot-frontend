@@ -1,5 +1,14 @@
 import { useApiClient } from '~/composables/useApiClient'
-import type { BridgeAccount, BridgePage, BridgePagination, CreatedIngestToken, EaFile, IngestToken } from '../types'
+import type {
+  BridgeAccount,
+  BridgeAccountSymbols,
+  BridgePage,
+  BridgePagination,
+  BridgeSymbolSpec,
+  CreatedIngestToken,
+  EaFile,
+  IngestToken,
+} from '../types'
 
 /** Backend DTOs of the mt5-bridge service (snake_case). Mapping to view types happens only in this file. */
 interface PaginationDto {
@@ -36,6 +45,36 @@ interface AccountDto {
   last_heartbeat: string | null
   last_deal_at: string | null
   status: string
+  trade_mode?: string | null
+  margin_mode?: string | null
+  order_execution_enabled?: boolean
+  allow_demo_execution?: boolean
+  allow_real_execution?: boolean
+}
+
+interface SymbolSpecDto {
+  symbol: string
+  bid: number
+  ask: number
+  spread_points: number
+  point: number
+  contract_size: number
+  tick_size: number
+  tick_value: number
+  volume_min: number
+  volume_step: number
+  volume_max: number
+  stops_level: number
+  freeze_level: number
+  market_open: boolean
+  tick_time?: string | null
+  trade_mode?: string | null
+}
+
+interface AccountSymbolsDto {
+  account_ref: string
+  trade_mode?: string | null
+  items: SymbolSpecDto[]
 }
 
 interface PageDto<T> {
@@ -75,6 +114,36 @@ export const toBridgeAccount = (dto: AccountDto): BridgeAccount => ({
   lastHeartbeat: dto.last_heartbeat ?? null,
   lastDealAt: dto.last_deal_at ?? null,
   status: dto.status === 'connected' ? 'connected' : 'disconnected',
+  ...(dto.trade_mode !== undefined ? { tradeMode: dto.trade_mode ?? null } : {}),
+  ...(dto.margin_mode !== undefined ? { marginMode: dto.margin_mode ?? null } : {}),
+  ...(dto.order_execution_enabled !== undefined
+    ? { orderExecutionEnabled: Boolean(dto.order_execution_enabled) }
+    : {}),
+  ...(dto.allow_demo_execution !== undefined
+    ? { allowDemoExecution: Boolean(dto.allow_demo_execution) }
+    : {}),
+  ...(dto.allow_real_execution !== undefined
+    ? { allowRealExecution: Boolean(dto.allow_real_execution) }
+    : {}),
+})
+
+export const toBridgeSymbolSpec = (dto: SymbolSpecDto): BridgeSymbolSpec => ({
+  symbol: dto.symbol,
+  bid: dto.bid,
+  ask: dto.ask,
+  spreadPoints: dto.spread_points,
+  point: dto.point,
+  contractSize: dto.contract_size,
+  tickSize: dto.tick_size,
+  tickValue: dto.tick_value,
+  volumeMin: dto.volume_min,
+  volumeStep: dto.volume_step,
+  volumeMax: dto.volume_max,
+  stopsLevel: dto.stops_level,
+  freezeLevel: dto.freeze_level,
+  marketOpen: Boolean(dto.market_open),
+  tickTime: dto.tick_time ?? null,
+  tradeMode: dto.trade_mode ?? null,
 })
 
 const base = '/mt5-bridge'
@@ -98,6 +167,14 @@ export const bridgeApi = {
   async listAccounts(params: PageParams = {}): Promise<BridgePage<BridgeAccount>> {
     const data = await useApiClient().get<PageDto<AccountDto>>(`${base}/accounts`, pageQuery(params))
     return { items: data.items.map(toBridgeAccount), pagination: toBridgePagination(data.pagination) }
+  },
+  async listAccountSymbols(accountRef: string): Promise<BridgeAccountSymbols> {
+    const data = await useApiClient().get<AccountSymbolsDto>(`${base}/accounts/${enc(accountRef)}/symbols`)
+    return {
+      accountRef: data.account_ref,
+      tradeMode: data.trade_mode ?? null,
+      items: (data.items ?? []).map(toBridgeSymbolSpec),
+    }
   },
   /** Throws `ApiError('NOT_FOUND', …, 404)` while the EA has not been built. */
   async downloadEa(): Promise<EaFile> {

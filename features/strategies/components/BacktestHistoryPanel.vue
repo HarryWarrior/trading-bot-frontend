@@ -105,6 +105,15 @@
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <AppButton
+            v-if="r.status === 'completed'"
+            size="xs"
+            variant="primary"
+            :data-testid="`deploy-demo-${r.id}`"
+            @click="$emit('deploy-demo', r)"
+          >
+            {{ t('strategies.pipeline.deploy_to_demo') }}
+          </AppButton>
+          <AppButton
             size="xs"
             :variant="r.id === selectedRunId ? 'primary' : 'secondary'"
             :data-testid="`open-results-${r.id}`"
@@ -143,6 +152,7 @@ defineEmits<{
   (e: 'inspect-run', runId: string): void
   (e: 'restore-run-params', runId: string): void
   (e: 'toggle-favorite', payload: { runId: string; isFavorite: boolean }): void
+  (e: 'deploy-demo', run: BacktestRunSummary): void
 }>()
 
 const { t } = useI18n()

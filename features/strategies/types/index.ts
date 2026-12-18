@@ -457,6 +457,136 @@ export interface PendingDeploymentCommand {
   volumeLots: number
 }
 
+export type DeploymentMode = 'paper' | 'sim_paper' | 'broker_demo' | 'live'
+
+export interface DemoMandate {
+  maxDailyLossUsd: number
+  maxPositionLots: number
+  maxOpenPositions: number
+  maxConsecutiveLosses: number
+  autoPauseOnBreach: boolean
+  allowMinLotFloorOverride: boolean
+}
+
+export interface StartBrokerDemoInput {
+  maxDailyLossUsd: number
+  maxPositionLots: number
+  maxOpenPositions: number
+  maxConsecutiveLosses: number
+  autoPauseOnBreach: boolean
+  allowMinLotFloorOverride: boolean
+}
+
+export interface CreateDeploymentInput {
+  name: string
+  strategyId: string
+  strategyVersionId?: string | null
+  symbol: string
+  timeframe: string
+  accountRef: string
+  minPaperTrades?: number
+  modeTarget?: 'sim_paper' | 'broker_demo'
+  brokerSymbol?: string | null
+  baselineBacktestRunId?: string | null
+  riskConfig?: RiskConfig | null
+  executionGuards?: ExecutionGuards | null
+  allowMinLotFloorOverride?: boolean
+}
+
+export interface CreateFromBacktestInput {
+  accountRef: string
+  name?: string
+  brokerSymbol?: string
+  minPaperTrades?: number
+  allowMinLotFloorOverride?: boolean
+}
+
+export interface PositionManagementState {
+  deploymentId: string
+  positionTicket: number
+  symbol: string
+  side: string
+  volumeLots?: number
+  entryPrice: number
+  initialSl: number | null
+  initialRiskDist: number | null
+  currentSl: number | null
+  currentTp: number | null
+  unrealizedPnlUsd?: number | null
+  beTriggered: boolean
+  beTriggeredAt: string | null
+  lastModifyCommandId: string | null
+}
+
+export type PreflightCheckKey =
+  | 'ea_heartbeat_fresh'
+  | 'trade_mode_is_demo'
+  | 'order_execution_enabled'
+  | 'broker_symbol_verified'
+  | 'warmup_bars_ready'
+  | 'promotion_readiness_passed'
+  | 'kill_switch_clear'
+
+export interface PreflightCheck {
+  key: PreflightCheckKey | string
+  label: string
+  passed: boolean
+  detail: string
+}
+
+export interface PreflightReport {
+  deploymentId: string
+  ready: boolean
+  requiredWarmupBars: number
+  availableBars: number
+  blockingReasons: string[]
+  checks: PreflightCheck[]
+}
+
+export interface PreflightSyncJob {
+  commandId: string
+  brokerCommandId: string
+  symbol: string
+  timeframe: string
+  status: string
+}
+
+export interface PreflightSyncResult {
+  deploymentId: string
+  jobs: PreflightSyncJob[]
+}
+
+export interface FlattenResult {
+  deployment: Deployment
+  commandId: string
+  brokerCommandId: string
+  status: string
+}
+
+export type ParityDriftStatus = 'in_sync' | 'mild_drift' | 'high_drift'
+
+export interface ParityMetricsSnapshot {
+  trades: number
+  winRatePct: number | null
+  avgR: number | null
+  expectancyR: number | null
+  profitFactor: number | null
+  avgSpreadPoints: number | null
+  avgSlippagePoints: number | null
+  fillRatePct: number | null
+  returnPct: number | null
+  maxDrawdownPct: number | null
+}
+
+export interface ParityDriftReport {
+  deploymentId: string
+  baselineBacktestRunId: string | null
+  status: ParityDriftStatus
+  sufficientSample: boolean
+  baseline: ParityMetricsSnapshot | null
+  actual: ParityMetricsSnapshot | null
+}
+
 export interface Deployment {
   id: string
   name: string
@@ -466,10 +596,23 @@ export interface Deployment {
   templateKey: string | null
   definitionSha256?: string | null
   symbol: string
+  canonicalSymbol?: string
+  brokerSymbol?: string
   timeframe: string
   accountRef: string
-  mode: 'paper' | 'live'
+  mode: DeploymentMode
   status: string
+  magicNumber?: number | null
+  baselineBacktestRunId?: string | null
+  riskConfig?: RiskConfig | null
+  executionGuards?: ExecutionGuards | null
+  requiredWarmupBars?: number
+  requiredHtfTimeframes?: string[]
+  allowMinLotFloorOverride?: boolean
+  demoMandate?: DemoMandate | null
+  positionStates?: PositionManagementState[]
+  consecutiveLosses?: number
+  simPaperTradesCount?: number
   minPaperTrades: number
   paperTradesCount: number
   dailyRealizedLossUsd: number
@@ -478,7 +621,10 @@ export interface Deployment {
   activeMandateId: string | null
   hasUnresolvedMismatch: boolean
   lastBarTime: string | null
+  lastEvaluatedBarTime?: string | null
+  lastManagedAt?: string | null
   lastError: string | null
+  runnerError?: string | null
   createdAt: string | null
   updatedAt: string | null
 }

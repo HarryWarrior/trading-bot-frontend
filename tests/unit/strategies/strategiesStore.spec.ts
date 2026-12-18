@@ -34,12 +34,24 @@ vi.mock('~/features/strategies/api/executionApi', () => ({
     getCapabilities: vi.fn(),
     listDeployments: vi.fn(),
     createDeployment: vi.fn(),
+    fromBacktest: vi.fn(),
+    getPreflight: vi.fn(),
+    syncPreflightCandles: vi.fn(),
+    startBrokerDemo: vi.fn(),
+    flattenDeployment: vi.fn(),
+    getParityDrift: vi.fn(),
     startPaper: vi.fn(),
     pauseDeployment: vi.fn(),
     stepDeployment: vi.fn(),
     reconcileDeployment: vi.fn(),
     promoteLive: vi.fn(),
     listEvents: vi.fn(),
+  },
+}))
+vi.mock('~/features/mt5-connection', () => ({
+  bridgeApi: {
+    listAccounts: vi.fn(),
+    listAccountSymbols: vi.fn(),
   },
 }))
 vi.mock('~/features/strategies/api/strategyBuilderApi', () => ({
@@ -53,12 +65,14 @@ import { strategiesApi } from '~/features/strategies/api/strategiesApi'
 import { backtesterApi } from '~/features/strategies/api/backtesterApi'
 import { executionApi } from '~/features/strategies/api/executionApi'
 import { strategyBuilderApi } from '~/features/strategies/api/strategyBuilderApi'
+import { bridgeApi } from '~/features/mt5-connection'
 import { isPromotionEligible, useStrategiesStore } from '~/features/strategies/stores/strategies'
 
 const sApi = strategiesApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 const bApi = backtesterApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 const eApi = executionApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 const sbApi = strategyBuilderApi as unknown as Record<string, ReturnType<typeof vi.fn>>
+const brApi = bridgeApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 
 const page = <T>(items: T[]) => ({
   items,
@@ -70,7 +84,7 @@ beforeEach(() => {
   createApp({}).use(pinia)
   pinia.use(resetUserStatePlugin)
   setActivePinia(pinia)
-  ;[sApi, bApi, eApi, sbApi].forEach((group) => Object.values(group).forEach((fn) => fn.mockReset()))
+  ;[sApi, bApi, eApi, sbApi, brApi].forEach((group) => Object.values(group).forEach((fn) => fn.mockReset()))
 })
 
 afterEach(() => {
@@ -141,16 +155,18 @@ describe('useStrategiesStore', () => {
     expect(store.errorCode).toBeNull()
   })
 
-  it('captures ApiError.code when promoteLive rejects gate and checks eligibility', async () => {
-    const dep = {
+  it('enforces D1 (only broker_demo counts toward LIVE eligibility) and captures promoteLive ApiError', async () => {
+    const simDep = {
       id: 'd1', name: 'Bot', strategyId: 's1', strategyVersionId: 'v1', templateKey: 'ema_atr_trend',
       symbol: 'EURUSD', timeframe: 'M15', accountRef: '123@Demo', mode: 'paper' as const, status: 'paper_running',
-      minPaperTrades: 10, paperTradesCount: 2, dailyRealizedLossUsd: 0, openPositions: [], pendingCommands: [],
+      minPaperTrades: 20, paperTradesCount: 25, dailyRealizedLossUsd: 0, openPositions: [], pendingCommands: [],
       activeMandateId: null, hasUnresolvedMismatch: false, lastBarTime: null, lastError: null, createdAt: null, updatedAt: null,
     }
-    expect(isPromotionEligible(dep)).toBe(false)
-    expect(isPromotionEligible({ ...dep, paperTradesCount: 10 })).toBe(true)
-    expect(isPromotionEligible({ ...dep, paperTradesCount: 10, hasUnresolvedMismatch: true })).toBe(false)
+    expect(isPromotionEligible(simDep)).toBe(false)
+    expect(isPromotionEligible({ ...simDep, mode: 'sim_paper' })).toBe(false)
+    expect(isPromotionEligible({ ...simDep, mode: 'broker_demo', paperTradesCount: 19 })).toBe(false)
+    expect(isPromotionEligible({ ...simDep, mode: 'broker_demo', paperTradesCount: 20 })).toBe(true)
+    expect(isPromotionEligible({ ...simDep, mode: 'broker_demo', paperTradesCount: 20, hasUnresolvedMismatch: true })).toBe(false)
 
     eApi.promoteLive.mockRejectedValue(new ApiError('PROMOTION_GATE_REJECTED', 'Shortfall', 409))
     const store = useStrategiesStore()
@@ -160,6 +176,85 @@ describe('useStrategiesStore', () => {
     })
     expect(ok).toBeNull()
     expect(store.errorCode).toBe('PROMOTION_GATE_REJECTED')
+  })
+
+  it('handles broker_demo preflight, candle sync, startBrokerDemo, flatten, parity, bridge symbols, and reset', async () => {
+    const demoDep = {
+      id: 'd-demo', name: 'Gold Demo', strategyId: 's1', strategyVersionId: 'v1', templateKey: null,
+      symbol: 'XAUUSD', canonicalSymbol: 'XAUUSD', brokerSymbol: 'GOLD', timeframe: 'H1',
+      accountRef: '999@Demo', mode: 'broker_demo' as const, status: 'paused',
+      minPaperTrades: 20, paperTradesCount: 0, dailyRealizedLossUsd: 0, openPositions: [], pendingCommands: [],
+      activeMandateId: null, hasUnresolvedMismatch: false, lastBarTime: null, lastError: null, createdAt: null, updatedAt: null,
+    }
+    const preflight = {
+      deploymentId: 'd-demo',
+      ready: true,
+      requiredWarmupBars: 100,
+      availableBars: 120,
+      blockingReasons: [],
+      checks: [],
+    }
+    const parity = {
+      deploymentId: 'd-demo',
+      baselineBacktestRunId: 'r1',
+      status: 'in_sync' as const,
+      sufficientSample: false,
+      baseline: null,
+      actual: null,
+    }
+    eApi.fromBacktest.mockResolvedValueOnce(demoDep)
+    eApi.getPreflight.mockResolvedValueOnce(preflight)
+    eApi.syncPreflightCandles.mockResolvedValueOnce({ deploymentId: 'd-demo', jobs: [] })
+    eApi.startBrokerDemo.mockResolvedValueOnce({ ...demoDep, status: 'demo_running' })
+    eApi.flattenDeployment.mockResolvedValueOnce({
+      deployment: { ...demoDep, status: 'paused' },
+      commandId: 'flat-1',
+      brokerCommandId: 'b-flat-1',
+      status: 'PENDING',
+    })
+    eApi.getParityDrift.mockResolvedValueOnce(parity)
+    brApi.listAccountSymbols.mockResolvedValueOnce({
+      accountRef: '999@Demo',
+      tradeMode: 'demo',
+      items: [{ symbol: 'GOLD', bid: 2650, ask: 2650.3, spreadPoints: 30, point: 0.01, contractSize: 100, tickSize: 0.01, tickValue: 1, volumeMin: 0.01, volumeStep: 0.01, volumeMax: 50, stopsLevel: 0, freezeLevel: 0, marketOpen: true, tickTime: null, tradeMode: 'demo' }],
+    })
+
+    const store = useStrategiesStore()
+    const created = await store.createDeploymentFromBacktest('r1', { accountRef: '999@Demo', brokerSymbol: 'GOLD' })
+    expect(created?.id).toBe('d-demo')
+    expect(store.deployments).toHaveLength(1)
+
+    const pf = await store.loadPreflight('d-demo')
+    expect(pf?.ready).toBe(true)
+    expect(store.preflightByDeployment['d-demo']).toEqual(preflight)
+
+    await store.syncPreflightCandles('d-demo')
+    expect(eApi.syncPreflightCandles).toHaveBeenCalledWith('d-demo')
+
+    const started = await store.startBrokerDemo('d-demo', {
+      maxDailyLossUsd: 200,
+      maxPositionLots: 0.2,
+      maxOpenPositions: 2,
+      maxConsecutiveLosses: 3,
+      autoPauseOnBreach: true,
+      allowMinLotFloorOverride: false,
+    })
+    expect(started?.status).toBe('demo_running')
+
+    const flat = await store.flattenDeployment('d-demo')
+    expect(flat?.deployment.status).toBe('paused')
+
+    await store.loadParityDrift('d-demo')
+    expect(store.parityByDeployment['d-demo']).toEqual(parity)
+
+    const syms = await store.loadBridgeAccountSymbols('999@Demo')
+    expect(syms).toHaveLength(1)
+    expect(store.bridgeSymbolsByAccount['999@Demo']).toHaveLength(1)
+
+    resetUserStores()
+    expect(store.preflightByDeployment).toEqual({})
+    expect(store.parityByDeployment).toEqual({})
+    expect(store.bridgeSymbolsByAccount).toEqual({})
   })
 
   it('polls async backtest status until completed, then loads trades and refreshes candleSymbols', async () => {

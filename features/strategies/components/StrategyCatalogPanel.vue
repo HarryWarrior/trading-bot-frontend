@@ -89,6 +89,14 @@
             <p class="text-xs text-zinc-500 dark:text-zinc-400">
               {{ s.kind === 'custom_dsl' ? (s.blueprintKey || 'custom_dsl') : s.templateKey }}
             </p>
+            <div class="mt-1.5">
+              <StrategyPipelineStepper
+                compact
+                :strategy-id="s.id"
+                :runs="runs"
+                :deployments="deployments"
+              />
+            </div>
           </div>
           <div class="flex items-center gap-2">
             <NuxtLink
@@ -126,16 +134,21 @@ import { ref, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
-import type { StrategyTemplate, UserStrategy } from '../types'
+import type { BacktestRunSummary, Deployment, StrategyTemplate, UserStrategy } from '../types'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
+import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
 
 const props = withDefaults(defineProps<{
   catalog: StrategyTemplate[]
   strategies: UserStrategy[]
+  runs?: BacktestRunSummary[]
+  deployments?: Deployment[]
   loadingWorkspace: boolean
   runningAction: boolean
   exportingStrategyId?: string | null
 }>(), {
+  runs: () => [],
+  deployments: () => [],
   exportingStrategyId: null,
 })
 

@@ -19,6 +19,7 @@
     </li>
     <li>{{ t('mt5b.setup.step_attach') }}</li>
     <li>{{ t('mt5b.setup.step_inputs') }}</li>
+    <li data-testid="ea-v21-safety-toggles">{{ t('mt5b.setup.step_safety_toggles') }}</li>
   </ol>
 </template>
 

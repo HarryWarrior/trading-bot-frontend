@@ -12,6 +12,10 @@ export const STRATEGY_ERROR_CODES = [
   'KILL_SWITCH_ACTIVE',
   'STALE_DATA',
   'STALE_MARKET_DATA',
+  'VERSION_SAVE_REQUIRED',
+  'SANDBOX_EXECUTION_FORBIDDEN',
+  'PREFLIGHT_FAILED',
+  'DEMO_MODE_REQUIRED',
 ] as const
 
 export const strategyErrorKey = (code: string | null | undefined): string => {
@@ -30,7 +34,7 @@ export const debounceSearch = <T extends (...args: never[]) => void>(fn: T, dela
 }
 
 export const deploymentStatusVariant = (status: string): 'success' | 'warning' | 'danger' | 'neutral' => {
-  if (status === 'live_running' || status === 'paper_running') return 'success'
+  if (status === 'live_running' || status === 'demo_running' || status === 'paper_running') return 'success'
   if (status === 'reconciling' || status === 'paused') return 'warning'
   if (status === 'halted') return 'danger'
   return 'neutral'
@@ -102,6 +106,33 @@ export const formatNullableMetric = (
 ): string => {
   if (val === null || val === undefined || !Number.isFinite(val)) return '—'
   return `${val.toFixed(digits)}${suffix}`
+}
+
+export const formatSignedUsd = (val: number | null | undefined): string => {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '—'
+  const sign = val > 0 ? '+' : val < 0 ? '−' : ''
+  return `${sign}$${Math.abs(val).toFixed(2)}`
+}
+
+const TF_SECONDS: Record<string, number> = {
+  M1: 60,
+  M5: 300,
+  M15: 900,
+  M30: 1800,
+  H1: 3600,
+  H4: 14400,
+  D1: 86400,
+}
+
+export const formatBarCloseCountdown = (timeframe: string, nowMs: number = Date.now()): string => {
+  const periodSec = TF_SECONDS[timeframe.toUpperCase()] ?? 900
+  const nowSec = Math.floor(nowMs / 1000)
+  const remaining = periodSec - (nowSec % periodSec)
+  const hours = Math.floor(remaining / 3600)
+  const mins = Math.floor((remaining % 3600) / 60)
+  const secs = remaining % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return hours > 0 ? `${pad(hours)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`
 }
 
 export const BACKTEST_DATE_PRESETS = ['1D', '1W', '1M', '3M', '1Y', 'All'] as const
