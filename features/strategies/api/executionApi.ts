@@ -69,9 +69,10 @@ interface PositionManagementStateDto {
 
 interface PreflightCheckDto {
   key: string
-  label: string
+  label?: string
   passed: boolean
-  detail: string
+  reason?: string
+  detail?: string | null
 }
 
 interface PreflightReportDto {
@@ -80,7 +81,7 @@ interface PreflightReportDto {
   required_warmup_bars: number
   available_bars: number
   blocking_reasons?: string[]
-  checks?: PreflightCheckDto[]
+  checks?: PreflightCheckDto[] | Record<string, PreflightCheckDto>
 }
 
 interface PreflightSyncJobDto {
@@ -248,19 +249,38 @@ const toPositionManagementState = (dto: PositionManagementStateDto): PositionMan
   lastModifyCommandId: dto.last_modify_command_id ?? null,
 })
 
-export const toPreflightReport = (dto: PreflightReportDto): PreflightReport => ({
-  deploymentId: dto.deployment_id,
-  ready: Boolean(dto.ready),
-  requiredWarmupBars: dto.required_warmup_bars ?? 0,
-  availableBars: dto.available_bars ?? 0,
-  blockingReasons: [...(dto.blocking_reasons ?? [])],
-  checks: (dto.checks ?? []).map((c) => ({
-    key: c.key,
-    label: c.label,
-    passed: Boolean(c.passed),
-    detail: c.detail ?? '',
-  })),
-})
+const FRIENDLY_PREFLIGHT_LABELS: Record<string, string> = {
+  ea_heartbeat_fresh: 'EA Heartbeat Fresh',
+  trade_mode_is_demo: 'MT5 Trade Mode = DEMO',
+  order_execution_enabled: 'EA Order Execution Enabled',
+  broker_symbol_verified: 'Broker Symbol Verified',
+  warmup_bars_ready: 'Warmup Candles Ready',
+  promotion_readiness_passed: 'Spec 010 Promotion Readiness',
+  kill_switch_clear: 'Kill Switch Clear',
+}
+
+export const toPreflightReport = (dto: PreflightReportDto): PreflightReport => {
+  const rawChecks: PreflightCheckDto[] = Array.isArray(dto.checks)
+    ? dto.checks
+    : Object.entries(dto.checks ?? {}).map(([k, v]) => ({
+        ...v,
+        key: v?.key || k,
+      }))
+
+  return {
+    deploymentId: dto.deployment_id,
+    ready: Boolean(dto.ready),
+    requiredWarmupBars: dto.required_warmup_bars ?? 0,
+    availableBars: dto.available_bars ?? 0,
+    blockingReasons: [...(dto.blocking_reasons ?? [])],
+    checks: rawChecks.map((c) => ({
+      key: c.key,
+      label: c.label ?? FRIENDLY_PREFLIGHT_LABELS[c.key] ?? c.key,
+      passed: Boolean(c.passed),
+      detail: c.detail ?? c.reason ?? '',
+    })),
+  }
+}
 
 const toParityDriftStatus = (val: string | null | undefined): ParityDriftStatus => {
   if (val === 'mild_drift' || val === 'high_drift') return val

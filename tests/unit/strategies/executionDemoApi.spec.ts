@@ -270,4 +270,52 @@ describe('Spec 016 executionApi broker_demo mappers and HTTP calls', () => {
     expect(parity.status).toBe('in_sync')
     expect(parity.sufficientSample).toBe(false)
   })
+
+  it('normalizes backend PreflightOut dict checks with reason and null detail (no label field)', async () => {
+    const backendPreflightDto = {
+      deployment_id: 'dep-demo-2',
+      ready: true,
+      required_warmup_bars: 50,
+      available_bars: 100,
+      blocking_reasons: [],
+      checks: {
+        ea_heartbeat_fresh: { key: 'ea_heartbeat_fresh', passed: true, reason: 'EA heartbeat fresh', detail: null },
+        trade_mode_is_demo: { key: 'trade_mode_is_demo', passed: true, reason: 'MT5 account trade_mode=demo', detail: null },
+        order_execution_enabled: { key: 'order_execution_enabled', passed: true, reason: 'Order execution enabled', detail: null },
+        broker_symbol_verified: { key: 'broker_symbol_verified', passed: true, reason: 'GOLD verified', detail: null },
+        warmup_bars_ready: { key: 'warmup_bars_ready', passed: true, reason: '100 / 50 bars ready', detail: '100/50' },
+        promotion_readiness_passed: { key: 'promotion_readiness_passed', passed: true, reason: 'Readiness passed', detail: null },
+        kill_switch_clear: { key: 'kill_switch_clear', passed: true, reason: 'Global kill switch clear', detail: null },
+      },
+    }
+
+    const mapped = toPreflightReport(backendPreflightDto)
+    expect(mapped.deploymentId).toBe('dep-demo-2')
+    expect(mapped.ready).toBe(true)
+    expect(mapped.checks).toHaveLength(7)
+    expect(mapped.checks[0]).toEqual({
+      key: 'ea_heartbeat_fresh',
+      label: 'EA Heartbeat Fresh',
+      passed: true,
+      detail: 'EA heartbeat fresh',
+    })
+    expect(mapped.checks[1]).toEqual({
+      key: 'trade_mode_is_demo',
+      label: 'MT5 Trade Mode = DEMO',
+      passed: true,
+      detail: 'MT5 account trade_mode=demo',
+    })
+    expect(mapped.checks[4]).toEqual({
+      key: 'warmup_bars_ready',
+      label: 'Warmup Candles Ready',
+      passed: true,
+      detail: '100/50',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok(backendPreflightDto))
+    const fetched = await executionApi.getPreflight('dep-demo-2')
+    expect(fetched.checks).toHaveLength(7)
+    expect(fetched.checks[6].label).toBe('Kill Switch Clear')
+    expect(fetched.checks[6].detail).toBe('Global kill switch clear')
+  })
 })
