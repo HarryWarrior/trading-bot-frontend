@@ -1,4 +1,9 @@
-/** View types for the Strategies, Backtester (Spec 003 + Spec 010), and Execution features. */
+/** View types for the Strategies, Backtester (Spec 003 + Spec 010), Custom Builder (Spec 014), and Execution features. */
+import type { StrategyDefinition } from './builder'
+
+export * from './builder'
+
+export type StrategyKind = 'template' | 'custom_dsl'
 
 export interface PageMeta {
   page: number
@@ -119,9 +124,12 @@ export interface StrategyTemplate {
 export interface UserStrategy {
   id: string
   name: string
-  templateKey: string
+  kind?: StrategyKind
+  templateKey: string | null
+  blueprintKey?: string | null
   description: string | null
   activeVersion: number
+  activeVersionId?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -130,10 +138,14 @@ export interface StrategyVersion {
   id: string
   strategyId: string
   versionNumber: number
-  templateKey: string
+  templateKey: string | null
   params: Record<string, number>
   causalityMode: string
   notes: string | null
+  definition?: StrategyDefinition | null
+  definitionSha256?: string | null
+  warmupBars?: number
+  lastRigorRunId?: string | null
   riskConfig?: RiskConfig | null
   executionGuards?: ExecutionGuards | null
   createdAt: string
@@ -223,7 +235,9 @@ export interface BacktestRunSummary {
   id: string
   strategyId: string
   strategyVersionId: string
-  templateKey: string
+  strategyKind?: StrategyKind
+  templateKey: string | null
+  definitionSha256?: string | null
   symbol: string
   timeframe: string
   initialBalance: number
@@ -448,7 +462,9 @@ export interface Deployment {
   name: string
   strategyId: string
   strategyVersionId: string
-  templateKey: string
+  strategyKind?: StrategyKind
+  templateKey: string | null
+  definitionSha256?: string | null
   symbol: string
   timeframe: string
   accountRef: string

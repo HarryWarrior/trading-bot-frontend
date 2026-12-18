@@ -606,6 +606,214 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
       es: 'Si la caja asiática mide 45 pips y sl_pips_cap = 25, el stop queda acotado a 25 pips.',
     },
   },
+  {
+    id: 'higher_timeframe_ema',
+    category: 'strategies',
+    title: {
+      en: 'Higher-Timeframe EMA (Zero Lookahead)',
+      es: 'EMA de Marco Temporal Superior (Cero Lookahead)',
+    },
+    summary: {
+      en: 'Computes an Exponential Moving Average on a strictly higher timeframe (htf > base_timeframe) using only already-closed HTF candles.',
+      es: 'Calcula una Media Móvil Exponencial en un marco temporal estrictamente superior (htf > base_timeframe) usando únicamente velas HTF ya cerradas.',
+    },
+    whyItMatters: {
+      en: 'Prevents intrabar HTF lookahead bias: an open H4 candle never leaks its final close price into M15 signals.',
+      es: 'Evita sesgo lookahead intra-barra: una vela H4 aún abierta nunca filtra su cierre final a las señales de M15.',
+    },
+    formula: {
+      en: 'Uses HTF bars h where h.close_time <= bar[k].close_time · Warmup = period × 2 × (htf / base_tf)',
+      es: 'Usa barras HTF h con h.close_time <= bar[k].close_time · Warmup = period × 2 × (htf / base_tf)',
+    },
+    example: {
+      en: 'On M15, HigherTimeframeEMA(H4, 50) updates only at each completed 4-hour close.',
+      es: 'En M15, HigherTimeframeEMA(H4, 50) se actualiza solo al cierre completado de cada vela de 4 horas.',
+    },
+  },
+  {
+    id: 'session_range_box',
+    category: 'strategies',
+    title: {
+      en: 'Session Range Box (Zero Lookahead)',
+      es: 'Caja de Rango de Sesión (Cero Lookahead)',
+    },
+    summary: {
+      en: 'Captures the completed high, low, and midpoint of a UTC session window (e.g. 00..07 UTC) and freezes it only after the session closes.',
+      es: 'Captura el máximo, mínimo y punto medio de una sesión UTC (ej. 00..07 UTC) y los congela solo cuando la sesión termina.',
+    },
+    whyItMatters: {
+      en: 'Blocks premature breakouts while the box is still forming and is disallowed on D1 or when start == end.',
+      es: 'Bloquea rupturas prematuras mientras la caja sigue formándose y se prohíbe en D1 o cuando inicio == fin.',
+    },
+    formula: {
+      en: 'is_ready = 1 only after bar[k].close_time >= session_end_utc (0 inside active session or data gaps)',
+      es: 'is_ready = 1 solo cuando bar[k].close_time >= session_end_utc (0 dentro de sesión activa o huecos)',
+    },
+    example: {
+      en: 'Asian Box (00..07 UTC) lets London-open rules verify asian_box.is_ready > 0 before trading sweeps.',
+      es: 'La Caja Asiática (00..07 UTC) permite verificar asian_box.is_ready > 0 en Londres antes de operar barridos.',
+    },
+  },
+  {
+    id: 'crosses_above',
+    category: 'strategies',
+    title: {
+      en: 'Causal Crossover (CROSSES_ABOVE / CROSSES_BELOW)',
+      es: 'Cruce Causal (CROSSES_ABOVE / CROSSES_BELOW)',
+    },
+    summary: {
+      en: 'Triggers on closed bar k only when the left series was at or below the right series on bar [offset+1] and strictly above on bar [offset].',
+      es: 'Se activa en la barra cerrada k solo cuando la serie izquierda estaba en o debajo en [offset+1] y estrictamente arriba en [offset].',
+    },
+    whyItMatters: {
+      en: 'Ensures an entry fires once at the exact bar of the crossover rather than repeating on every bar while above.',
+      es: 'Garantiza que la entrada se dispare una sola vez en la barra exacta del cruce en lugar de repetirse cada barra.',
+    },
+    formula: {
+      en: 'CROSSES_ABOVE: left[offset+1] <= right[offset+1] AND left[offset] > right[offset]',
+      es: 'CROSSES_ABOVE: left[offset+1] <= right[offset+1] Y left[offset] > right[offset]',
+    },
+    example: {
+      en: 'RSI(14) CROSSES_ABOVE 45 confirms momentum recovery from a pullback.',
+      es: 'RSI(14) CROSSES_ABOVE 45 confirma recuperación de impulso tras un retroceso.',
+    },
+  },
+  {
+    id: 'lookback_offset',
+    category: 'strategies',
+    title: {
+      en: 'Causal Bar Lookback Offset (0..50)',
+      es: 'Desplazamiento Causal de Barra (Offset 0..50)',
+    },
+    summary: {
+      en: 'Selects which closed bar relative to the current bar k is read: 0 is the latest closed bar, 1 is the prior closed bar, up to 50.',
+      es: 'Elige qué barra cerrada respecto a la barra actual k se lee: 0 es la última cerrada, 1 la anterior cerrada, hasta 50.',
+    },
+    whyItMatters: {
+      en: 'Negative offsets are forbidden so rules can never peek into future bars; offset 1 compares against prior bar extremes cleanly.',
+      es: 'Los offsets negativos están prohibidos para impedir leer velas futuras; offset 1 compara contra extremos previos con limpieza.',
+    },
+    formula: {
+      en: 'Series[offset] reads bar[k − offset] (0 <= offset <= 50)',
+      es: 'Serie[offset] lee bar[k − offset] (0 <= offset <= 50)',
+    },
+    example: {
+      en: 'close[0] > donchian_high[1] checks if today’s close broke yesterday’s 20-bar channel high.',
+      es: 'close[0] > donchian_high[1] comprueba si el cierre actual rompió el máximo del canal de 20 barras previo.',
+    },
+  },
+  {
+    id: 'warmup_bars',
+    category: 'strategies',
+    title: {
+      en: 'Warmup Bars Requirement',
+      es: 'Barras de Calentamiento (Warmup Bars)',
+    },
+    summary: {
+      en: 'Minimum number of closed historical bars required before any indicator or lookback offset in your strategy produces valid signals.',
+      es: 'Número mínimo de barras históricas cerradas necesarias para que todos los indicadores y offsets de tu estrategia emitan señales válidas.',
+    },
+    whyItMatters: {
+      en: 'While visible bars < warmup_bars, the causal engine safely returns HOLD so unstable initial seeds never trigger false trades.',
+      es: 'Mientras barras visibles < warmup_bars, el motor causal devuelve HOLD de forma segura sin operar con semillas inestables.',
+    },
+    formula: {
+      en: 'warmup_bars = max over all rules of (indicator_warmup + lookback_offset + crossover_extra)',
+      es: 'warmup_bars = máximo sobre todas las reglas de (warmup_indicador + offset + extra_cruce)',
+    },
+    example: {
+      en: 'HigherTimeframeEMA(H4, 50) on M15 requires 50 × 2 × 16 = 1,600 M15 bars (~17 days) to stabilize.',
+      es: 'HigherTimeframeEMA(H4, 50) en M15 requiere 50 × 2 × 16 = 1,600 barras M15 (~17 días) para estabilizarse.',
+    },
+  },
+  {
+    id: 'custom_dsl_builder',
+    category: 'strategies',
+    title: {
+      en: 'Causal Rule AST Builder',
+      es: 'Constructor de Reglas Causales AST',
+    },
+    summary: {
+      en: 'Structured no-code rule composer (AND/OR/NOT blocks) that compiles into a strongly typed JSON AST shared by Backtester and Execution.',
+      es: 'Compositor visual sin código (bloques AND/OR/NOT) que genera un AST JSON tipado compartido por Backtester y Ejecución.',
+    },
+    whyItMatters: {
+      en: 'Eliminates eval() security risks and guarantees 100% parity between historical backtests, paper trading, and live MT5 bots.',
+      es: 'Elimina riesgos de eval() y garantiza 100% paridad entre backtests históricos, paper trading y bots MT5 en vivo.',
+    },
+    example: {
+      en: 'Every edit creates an immutable StrategyVersion (v1, v2, ...) hashed with definition_sha256.',
+      es: 'Cada cambio guardado crea una StrategyVersion inmutable (v1, v2, ...) con su hash definition_sha256.',
+    },
+  },
+  {
+    id: 'promotion_readiness',
+    category: 'strategies',
+    title: {
+      en: 'Promotion Readiness Gate (010 → 003)',
+      es: 'Gate de Preparación para Promoción (010 → 003)',
+    },
+    summary: {
+      en: 'Verifies that the exact strategy definition_sha256 passed Spec 010 backtest rigor before Paper or Live deployment is allowed.',
+      es: 'Verifica que el hash exacto definition_sha256 superó el rigor del backtest Spec 010 antes de habilitar Paper o Live.',
+    },
+    whyItMatters: {
+      en: 'Prevents deploying unverified rules or edited versions whose SHA-256 no longer matches the backtested artifact.',
+      es: 'Impide desplegar reglas sin validar o versiones editadas cuyo SHA-256 ya no coincide con el backtest verificado.',
+    },
+    formula: {
+      en: 'Requires: DataIntegrity + Non-Single Split + BenchmarkSuite + CostSensitivity >= 1.5x + SHA-256 Match',
+      es: 'Exige: Integridad + Modo no-single + BenchmarkSuite + Sensibilidad >= 1.5x + Coincidencia SHA-256',
+    },
+    example: {
+      en: 'Run Test in Backtester (010) with IS/OOS Split to satisfy all 5 checks for Paper readiness.',
+      es: 'Ejecuta Probar en Backtester (010) con División IS/OOS para cumplir los 5 requisitos de Paper.',
+    },
+  },
+  {
+    id: 'price_relation',
+    category: 'strategies',
+    title: {
+      en: 'Price Relation Predicate',
+      es: 'Predicado de Relación de Precio',
+    },
+    summary: {
+      en: 'Compares a closed candle OHLC field (open, high, low, close) at a causal offset against an indicator output or constant.',
+      es: 'Compara un campo OHLC de vela cerrada (open, high, low, close) en un offset causal contra un indicador o constante.',
+    },
+    whyItMatters: {
+      en: 'Lets you express classic price-action triggers like close > ema_200 or low[1] < session_box.low cleanly.',
+      es: 'Permite expresar reglas clásicas de acción del precio como close > ema_200 o low[1] < session_box.low con claridad.',
+    },
+    example: {
+      en: 'low[1] <= ema_fast[1] AND close[0] > ema_fast[0] detects a pullback reclaim.',
+      es: 'low[1] <= ema_fast[1] Y close[0] > ema_fast[0] detecta una recuperación tras retroceso.',
+    },
+  },
+  {
+    id: 'atr_adjustment',
+    category: 'strategies',
+    title: {
+      en: 'ATR Volatility Offset',
+      es: 'Ajuste de Volatilidad ATR',
+    },
+    summary: {
+      en: 'Optional multiplier applied to any operand: effective_value = base_value + (multiplier × ATR).',
+      es: 'Multiplicador opcional aplicado a cualquier operando: valor_efectivo = valor_base + (multiplicador × ATR).',
+    },
+    whyItMatters: {
+      en: 'Adds volatility buffers (e.g., ema_20 - 0.5 × atr_14) without needing freeform math expressions.',
+      es: 'Agrega márgenes por volatilidad (ej. ema_20 - 0.5 × atr_14) sin necesitar expresiones matemáticas libres.',
+    },
+    formula: {
+      en: 'Operand + (multiplier × ATR_indicator) with multiplier ∈ [-5.0, +5.0]',
+      es: 'Operando + (multiplicador × indicador_ATR) con multiplicador ∈ [-5.0, +5.0]',
+    },
+    example: {
+      en: 'Check close > bb_lower + 0.25 × atr_14 for volatility-buffered re-entry.',
+      es: 'Comprueba close > bb_lower + 0.25 × atr_14 para reentrada con margen de volatilidad.',
+    },
+  },
 
   // --- MT5 Connection (4) ---
   {

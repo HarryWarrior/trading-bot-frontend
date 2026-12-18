@@ -7,6 +7,7 @@ import type {
   RiskConfig,
   SizingMode,
   SlMode,
+  StrategyKind,
   StrategyParamSpec,
   StrategyTemplate,
   StrategyVersion,
@@ -14,6 +15,7 @@ import type {
   TrailMode,
   UserStrategy,
 } from '../types'
+import { toStrategyDefinition, type StrategyDefinitionDto } from './dslMappers'
 
 interface PaginationDto {
   page: number
@@ -61,24 +63,31 @@ interface TemplateDto {
   recommended_risk_config?: RiskConfigDto | null
 }
 
-interface StrategyDto {
+export interface StrategyDto {
   id: string
   name: string
-  template_key: string
+  kind?: string
+  template_key: string | null
+  blueprint_key?: string | null
   description: string | null
   active_version: number
+  active_version_id?: string | null
   created_at: string
   updated_at: string
 }
 
-interface VersionDto {
+export interface VersionDto {
   id: string
   strategy_id: string
   version_number: number
-  template_key: string
+  template_key: string | null
   params: Record<string, number>
   causality_mode: string
   notes: string | null
+  definition?: StrategyDefinitionDto | null
+  definition_sha256?: string | null
+  warmup_bars?: number
+  last_rigor_run_id?: string | null
   risk_config?: RiskConfigDto | null
   execution_guards?: ExecutionGuardsDto | null
   created_at: string
@@ -185,12 +194,21 @@ export const toStrategyTemplate = (dto: TemplateDto): StrategyTemplate => {
   }
 }
 
+const toStrategyKind = (val: string | null | undefined, templateKey: string | null): StrategyKind => {
+  if (val === 'custom_dsl') return 'custom_dsl'
+  if (val === 'template') return 'template'
+  return templateKey ? 'template' : 'custom_dsl'
+}
+
 export const toStrategy = (dto: StrategyDto): UserStrategy => ({
   id: dto.id,
   name: dto.name,
-  templateKey: dto.template_key,
+  kind: toStrategyKind(dto.kind, dto.template_key),
+  templateKey: dto.template_key ?? null,
+  blueprintKey: dto.blueprint_key ?? null,
   description: dto.description ?? null,
   activeVersion: dto.active_version,
+  activeVersionId: dto.active_version_id ?? null,
   createdAt: dto.created_at,
   updatedAt: dto.updated_at,
 })
@@ -199,10 +217,14 @@ export const toStrategyVersion = (dto: VersionDto): StrategyVersion => ({
   id: dto.id,
   strategyId: dto.strategy_id,
   versionNumber: dto.version_number,
-  templateKey: dto.template_key,
-  params: { ...dto.params },
+  templateKey: dto.template_key ?? null,
+  params: { ...(dto.params ?? {}) },
   causalityMode: dto.causality_mode,
   notes: dto.notes ?? null,
+  definition: dto.definition ? toStrategyDefinition(dto.definition) : null,
+  definitionSha256: dto.definition_sha256 ?? null,
+  warmupBars: dto.warmup_bars,
+  lastRigorRunId: dto.last_rigor_run_id ?? null,
   riskConfig: dto.risk_config ? toRiskConfig(dto.risk_config) : null,
   executionGuards: dto.execution_guards ? toExecutionGuards(dto.execution_guards) : null,
   createdAt: dto.created_at,

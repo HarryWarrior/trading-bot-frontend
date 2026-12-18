@@ -56,7 +56,16 @@
     </div>
 
     <div class="dub-card p-5 space-y-4">
-      <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">User Strategies</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          {{ t('strategies.catalog.user_strategies_title') }}
+        </h3>
+        <NuxtLink to="/strategies/builder" data-testid="new-custom-strategy-link">
+          <AppButton size="xs" variant="primary">
+            {{ t('strategies.catalog.new_custom_strategy') }}
+          </AppButton>
+        </NuxtLink>
+      </div>
       <AppSkeleton v-if="loadingWorkspace" class="h-24 w-full" />
       <AppEmptyState
         v-else-if="strategies.length === 0"
@@ -71,10 +80,27 @@
           @click="$emit('select-strategy', s.id)"
         >
           <div>
-            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ s.name }}</p>
-            <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ s.templateKey }}</p>
+            <div class="flex items-center gap-2">
+              <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ s.name }}</p>
+              <AppBadge v-if="s.kind === 'custom_dsl'" variant="info" size="xs">
+                {{ t('strategies.catalog.custom_dsl_badge') }}
+              </AppBadge>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+              {{ s.kind === 'custom_dsl' ? (s.blueprintKey || 'custom_dsl') : s.templateKey }}
+            </p>
           </div>
           <div class="flex items-center gap-2">
+            <NuxtLink
+              v-if="s.kind === 'custom_dsl'"
+              :to="`/strategies/builder?strategyId=${encodeURIComponent(s.id)}${s.activeVersionId ? `&versionId=${encodeURIComponent(s.activeVersionId)}` : ''}`"
+              :data-testid="`open-in-builder-${s.id}`"
+              @click.stop
+            >
+              <AppButton size="xs" variant="secondary">
+                {{ t('strategies.catalog.open_in_builder') }}
+              </AppButton>
+            </NuxtLink>
             <AppBadge variant="primary" size="xs">
               {{ t('strategies.catalog.active_version') }} v{{ s.activeVersion }}
             </AppBadge>

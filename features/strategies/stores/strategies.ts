@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '~/composables/useApiClient'
 import { strategiesApi } from '../api/strategiesApi'
+import { strategyBuilderApi } from '../api/strategyBuilderApi'
 import { backtesterApi } from '../api/backtesterApi'
 import { executionApi } from '../api/executionApi'
 import { buildTradeContextCacheKey } from '../composables/strategyView'
@@ -21,6 +22,7 @@ import type {
   PageMeta,
   PageResult,
   PromoteLiveInput,
+  PromotionReadiness,
   RiskConfig,
   RunBenchmarks,
   RunCostSensitivity,
@@ -81,6 +83,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const lastClamps = ref<ClampEvent[]>([])
   const lastMismatches = ref<BookMismatch[]>([])
   const capabilities = ref<BrokerCapabilities | null>(null)
+  const promotionReadinessByVersion = ref<Record<string, PromotionReadiness>>({})
+  const checkingPromotionVersionId = ref<string | null>(null)
   const loadingWorkspace = ref(false)
   const runningAction = ref(false)
   const syncingCandles = ref(false)
@@ -631,6 +635,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastClamps.value = []
     lastMismatches.value = []
     capabilities.value = null
+    promotionReadinessByVersion.value = {}
+    checkingPromotionVersionId.value = null
     loadingWorkspace.value = false
     runningAction.value = false
     syncingCandles.value = false
@@ -758,6 +764,28 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const checkPromotionReadiness = async (
+    strategyId: string,
+    versionId: string,
+    runId?: string | null,
+  ): Promise<PromotionReadiness | null> => {
+    checkingPromotionVersionId.value = versionId
+    clearError()
+    try {
+      const res = await strategyBuilderApi.checkVersionPromotionReadiness(strategyId, versionId, runId)
+      promotionReadinessByVersion.value = {
+        ...promotionReadinessByVersion.value,
+        [versionId]: res,
+      }
+      return res
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      checkingPromotionVersionId.value = null
+    }
+  }
+
   return {
     catalog,
     strategies,
@@ -783,6 +811,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastClamps,
     lastMismatches,
     capabilities,
+    promotionReadinessByVersion,
+    checkingPromotionVersionId,
     loadingWorkspace,
     runningAction,
     syncingCandles,
@@ -816,5 +846,6 @@ export const useStrategiesStore = defineStore('strategies', () => {
     reconcileDeployment,
     promoteLive,
     loadEvents,
+    checkPromotionReadiness,
   }
 })

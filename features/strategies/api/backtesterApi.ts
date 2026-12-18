@@ -138,7 +138,9 @@ interface BacktestRunSummaryDto {
   id: string
   strategy_id: string
   strategy_version_id: string
-  template_key: string
+  strategy_kind?: string
+  template_key: string | null
+  definition_sha256?: string | null
   symbol: string
   timeframe: string
   initial_balance: number
@@ -495,7 +497,9 @@ export const toBacktestRunSummary = (dto: BacktestRunSummaryDto): BacktestRunSum
   id: dto.id,
   strategyId: dto.strategy_id,
   strategyVersionId: dto.strategy_version_id,
-  templateKey: dto.template_key,
+  strategyKind: dto.strategy_kind === 'custom_dsl' ? 'custom_dsl' : dto.strategy_kind === 'template' ? 'template' : undefined,
+  templateKey: dto.template_key ?? null,
+  definitionSha256: dto.definition_sha256 ?? null,
   symbol: dto.symbol,
   timeframe: dto.timeframe,
   initialBalance: dto.initial_balance,

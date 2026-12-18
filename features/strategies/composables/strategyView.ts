@@ -44,7 +44,7 @@ export const resolveMarketRegimeVariant = (
   return 'neutral'
 }
 
-export const createDefaultRiskConfig = (override?: RiskConfig | null): RiskConfig => ({
+export const createDefaultRiskConfig = (override?: Partial<RiskConfig> | null): RiskConfig => ({
   slMode: override?.slMode ?? 'atr_multiple',
   slAtrMult: override?.slAtrMult ?? (override?.slMode === 'pips' ? null : 1.5),
   slPips: override?.slPips ?? (override?.slMode === 'pips' ? 20 : null),

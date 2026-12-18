@@ -78,14 +78,37 @@
             </p>
           </div>
           <div class="flex items-center gap-2">
+            <AppBadge
+              v-if="isCustomDslDeployment(dep)"
+              :variant="readinessFor(dep)?.paperReady ? 'success' : 'warning'"
+              size="xs"
+            >
+              {{ readinessFor(dep)?.paperReady ? t('strategies.execution.paper_ready_badge') : t('strategies.execution.paper_blocked_badge') }}
+            </AppBadge>
             <AppBadge :variant="dep.mode === 'live' ? 'danger' : 'info'" size="xs">{{ dep.mode.toUpperCase() }}</AppBadge>
             <AppBadge :variant="deploymentStatusVariant(dep.status)" size="xs">{{ dep.status }}</AppBadge>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <AppButton size="sm" variant="secondary" :loading="runningAction" @click="$emit('start-paper', dep.id)">
+          <AppButton
+            size="sm"
+            variant="secondary"
+            :data-testid="`start-paper-${dep.id}`"
+            :loading="runningAction"
+            :disabled="isStartPaperBlocked(dep)"
+            @click="$emit('start-paper', dep.id)"
+          >
             {{ t('strategies.execution.start_paper') }}
+          </AppButton>
+          <AppButton
+            v-if="isCustomDslDeployment(dep)"
+            size="sm"
+            variant="subtle"
+            :loading="checkingPromotionVersionId === dep.strategyVersionId"
+            @click="$emit('check-promotion-readiness', { strategyId: dep.strategyId, versionId: dep.strategyVersionId })"
+          >
+            {{ t('strategies.execution.check_readiness') }}
           </AppButton>
           <AppButton size="sm" variant="subtle" :loading="runningAction" @click="$emit('pause', dep.id)">
             {{ t('strategies.execution.pause') }}
@@ -108,6 +131,13 @@
           <AppButton size="sm" variant="subtle" @click="$emit('load-events', dep.id)">
             {{ t('strategies.execution.ledger_title') }}
           </AppButton>
+        </div>
+
+        <div v-if="isStartPaperBlocked(dep)" class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+          <p class="font-medium">{{ t('strategies.execution.custom_dsl_paper_blocked') }}</p>
+          <ul v-if="readinessFor(dep)?.blockingReasons.length" class="list-disc list-inside">
+            <li v-for="r in readinessFor(dep)!.blockingReasons" :key="r">{{ r }}</li>
+          </ul>
         </div>
 
         <p v-if="dep.mode === 'paper' && !isPromotionEligible(dep)" class="text-xs text-zinc-500">
@@ -161,10 +191,11 @@ import type {
   Deployment,
   ExecutionEvent,
   PromoteLiveInput,
+  PromotionReadiness,
   UserStrategy,
 } from '../types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   strategies: UserStrategy[]
   deployments: Deployment[]
   selectedEvents: ExecutionEvent[]
@@ -173,7 +204,12 @@ const props = defineProps<{
   capabilities: BrokerCapabilities | null
   dataQuality: DataQualityStatus
   runningAction: boolean
-}>()
+  promotionReadinessByVersion?: Record<string, PromotionReadiness>
+  checkingPromotionVersionId?: string | null
+}>(), {
+  promotionReadinessByVersion: () => ({}),
+  checkingPromotionVersionId: null,
+})
 
 const emit = defineEmits<{
   (e: 'create-deployment', payload: { name: string; strategyId: string; symbol: string; timeframe: string; accountRef: string; minPaperTrades: number }): void
@@ -183,6 +219,7 @@ const emit = defineEmits<{
   (e: 'reconcile', id: string): void
   (e: 'promote-live', payload: { id: string; mandate: PromoteLiveInput }): void
   (e: 'load-events', id: string): void
+  (e: 'check-promotion-readiness', payload: { strategyId: string; versionId: string }): void
 }>()
 
 const { t } = useI18n()
@@ -217,6 +254,20 @@ const submitCreate = () => {
 
 const openMandate = (dep: Deployment) => {
   mandateTarget.value = dep
+}
+
+const isCustomDslDeployment = (dep: Deployment): boolean => {
+  if (dep.strategyKind === 'custom_dsl') return true
+  const strat = props.strategies.find((s) => s.id === dep.strategyId)
+  return strat?.kind === 'custom_dsl'
+}
+
+const readinessFor = (dep: Deployment): PromotionReadiness | null =>
+  props.promotionReadinessByVersion[dep.strategyVersionId] ?? null
+
+const isStartPaperBlocked = (dep: Deployment): boolean => {
+  if (!isCustomDslDeployment(dep)) return false
+  return readinessFor(dep)?.paperReady !== true
 }
 
 const confirmPromote = (mandate: PromoteLiveInput) => {

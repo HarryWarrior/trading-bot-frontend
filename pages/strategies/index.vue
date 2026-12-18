@@ -9,7 +9,13 @@
           {{ t('strategies.subtitle') }}
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <NuxtLink to="/strategies/builder" data-testid="open-strategy-builder-link">
+          <AppButton size="sm" variant="primary">
+            <template #startIcon><SlidersHorizontal class="w-4 h-4" /></template>
+            {{ t('strategies.catalog.custom_builder_cta') }}
+          </AppButton>
+        </NuxtLink>
         <AppBadge :variant="quoteConnected ? 'success' : 'neutral'" size="xs" dot>
           WS Quotes {{ quoteConnected ? 'Live' : 'Idle' }}
         </AppBadge>
@@ -106,6 +112,8 @@
       :capabilities="capabilities"
       :data-quality="dataQuality"
       :running-action="runningAction"
+      :promotion-readiness-by-version="promotionReadinessByVersion"
+      :checking-promotion-version-id="checkingPromotionVersionId"
       @create-deployment="createDeployment"
       @start-paper="startPaper"
       @pause="pauseDeployment"
@@ -113,12 +121,15 @@
       @reconcile="reconcileDeployment"
       @promote-live="onPromoteLive"
       @load-events="loadEvents"
+      @check-promotion-readiness="onCheckPromotionReadiness"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from '#app'
+import { SlidersHorizontal } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import {
   strategyErrorKey,
@@ -128,6 +139,7 @@ import {
 import type { CreateBacktestRunInput, ExecutionGuards, PromoteLiveInput, RiskConfig } from '~/features/strategies'
 
 const { t } = useI18n()
+const route = useRoute()
 useHead({ title: 'Strategies & Bots' })
 
 const activeTab = ref<'catalog' | 'backtest' | 'execution'>('catalog')
@@ -155,6 +167,8 @@ const {
   chainValid,
   lastMismatches,
   capabilities,
+  promotionReadinessByVersion,
+  checkingPromotionVersionId,
   loadingWorkspace,
   runningAction,
   syncingCandles,
@@ -184,6 +198,7 @@ const {
   reconcileDeployment,
   promoteLive,
   loadEvents,
+  checkPromotionReadiness,
 } = useStrategies()
 
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
@@ -194,8 +209,17 @@ const strategyBannerMessage = computed(() => {
   return errorMessage.value ? `${base} (${errorMessage.value})` : base
 })
 
-onMounted(() => {
-  void loadWorkspace()
+onMounted(async () => {
+  const tabParam = typeof route.query.tab === 'string' ? route.query.tab : ''
+  const runIdParam = typeof route.query.runId === 'string' ? route.query.runId : ''
+  if (tabParam === 'backtest' || tabParam === 'execution' || tabParam === 'catalog') {
+    activeTab.value = tabParam
+  }
+  await loadWorkspace()
+  if (runIdParam) {
+    activeTab.value = 'backtest'
+    await inspectRun(runIdParam)
+  }
   connectQuotes()
 })
 
@@ -260,5 +284,9 @@ const onSyncCandles = async (payload: {
 
 const onPromoteLive = async (payload: { id: string; mandate: PromoteLiveInput }) => {
   await promoteLive(payload.id, payload.mandate)
+}
+
+const onCheckPromotionReadiness = async (payload: { strategyId: string; versionId: string }) => {
+  await checkPromotionReadiness(payload.strategyId, payload.versionId)
 }
 </script>

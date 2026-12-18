@@ -72,7 +72,7 @@ const navItems = [
 ]
 
 const isActive = (path: string) => {
-  return route.path === path
+  return route.path === path || route.path.startsWith(`${path}/`)
 }
 
 </script>
