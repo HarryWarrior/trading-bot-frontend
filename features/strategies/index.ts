@@ -1,7 +1,7 @@
 export { strategiesApi } from './api/strategiesApi'
 export { backtesterApi } from './api/backtesterApi'
 export { executionApi } from './api/executionApi'
-export { useStrategiesStore, isPromotionEligible } from './stores/strategies'
+export { useStrategiesStore, isPromotionEligible, DEFAULT_TRADES_PAGE_SIZE } from './stores/strategies'
 export { useKillSwitchStore } from './stores/killSwitch'
 export { useStrategies } from './composables/useStrategies'
 export { useKillSwitch } from './composables/useKillSwitch'

@@ -98,6 +98,7 @@ export interface CreateBacktestRunInput {
   startDate?: string | null
   endDate?: string | null
   runSync?: boolean
+  paramsOverride?: Record<string, number>
   riskConfig?: RiskConfig | null
   executionGuards?: ExecutionGuards | null
   validationConfig?: ValidationConfig | null
@@ -133,6 +134,8 @@ export interface StrategyVersion {
   params: Record<string, number>
   causalityMode: string
   notes: string | null
+  riskConfig?: RiskConfig | null
+  executionGuards?: ExecutionGuards | null
   createdAt: string
 }
 
@@ -160,6 +163,7 @@ export interface RiskMetrics {
   winningTrades: number
   losingTrades: number
   winRatePct: number
+  payoffRatio: number | null
   netProfit: number
   grossProfit: number
   grossLoss: number
@@ -237,6 +241,9 @@ export interface BacktestRunSummary {
   warnings: string[]
   dataIntegrityPassed: boolean | null
   representativePicks: RepresentativePicks | null
+  isFavorite: boolean
+  startDate: string | null
+  endDate: string | null
   createdAt: string
   startedAt: string | null
   completedAt: string | null

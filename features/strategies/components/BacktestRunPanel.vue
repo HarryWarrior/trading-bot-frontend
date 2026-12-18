@@ -27,12 +27,33 @@
       <form class="space-y-4" @submit.prevent="submitBacktest">
         <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div class="md:col-span-2">
-            <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1">Strategy</label>
+            <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+              {{ t('strategies.backtest.strategy_label') }}
+            </label>
             <select
               v-model="selectedStrategyId"
+              data-testid="backtest-strategy-select"
               class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
             >
               <option v-for="s in strategies" :key="s.id" :value="s.id">{{ s.name }}</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+              {{ t('strategies.backtest.version_label') }}
+            </label>
+            <select
+              v-model="selectedVersionId"
+              data-testid="strategy-version-select"
+              class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
+              @change="onVersionSelectChange"
+            >
+              <option v-for="v in strategyVersions" :key="v.id" :value="v.id">
+                v{{ v.versionNumber }}{{ v.notes ? ` — ${v.notes}` : '' }}
+              </option>
+              <option v-if="strategyVersions.length === 0 && currentStrategy" value="">
+                v{{ currentStrategy.activeVersion }}
+              </option>
             </select>
           </div>
           <AppInput :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
@@ -83,6 +104,81 @@
               {{ t('strategies.backtest.sync_mt5') }}
             </AppButton>
           </div>
+        </div>
+
+        <!-- Editable Strategy Parameters & Save as Version -->
+        <div
+          v-if="paramEntries.length > 0"
+          data-testid="strategy-params-section"
+          class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 p-4 space-y-3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-200">
+              {{ t('strategies.backtest.params_title') }}
+            </h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <AppBadge
+                v-if="savedVersionNumber !== null"
+                variant="success"
+                size="xs"
+                data-testid="saved-version-badge"
+              >
+                {{ t('strategies.backtest.saved_as_prefix') }} v{{ savedVersionNumber }}
+              </AppBadge>
+              <div class="w-44">
+                <AppInput
+                  v-model="formVersionNotes"
+                  size="sm"
+                  :placeholder="t('strategies.backtest.version_notes_placeholder')"
+                  data-testid="form-version-notes-input"
+                />
+              </div>
+              <AppButton
+                type="button"
+                size="xs"
+                variant="secondary"
+                data-testid="form-save-version-btn"
+                :loading="runningAction"
+                :disabled="!selectedStrategyId"
+                @click="saveAsVersion('form')"
+              >
+                {{ t('strategies.backtest.save_as_version') }} v{{ nextVersionNumber }}
+              </AppButton>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid="strategy-params-grid">
+            <AppInput
+              v-for="[paramKey, spec] in paramEntries"
+              :key="paramKey"
+              :data-testid="`param-input-${paramKey}`"
+              :model-value="strategyParams[paramKey] ?? ''"
+              type="number"
+              size="sm"
+              :min="spec.min"
+              :max="spec.max"
+              :step="spec.type === 'int' ? 1 : 0.1"
+              :label="formatParamLabel(paramKey)"
+              :hint="`${spec.min} – ${spec.max}`"
+              @update:model-value="onParamInput(paramKey, $event, spec)"
+            />
+          </div>
+        </div>
+
+        <div
+          v-if="restoredNotice"
+          role="status"
+          data-testid="restore-params-notice"
+          class="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-100 flex items-center justify-between gap-2"
+        >
+          <span>{{ t('strategies.backtest.params_restored') }} ({{ restoredNotice }})</span>
+          <button
+            type="button"
+            class="text-emerald-700 dark:text-emerald-300 hover:underline text-xs"
+            @click="restoredNotice = null"
+          >
+            {{ t('actions.close') }}
+          </button>
         </div>
 
         <BacktestRiskConfigForm
@@ -161,15 +257,71 @@
       </details>
     </div>
 
+    <!-- Prominent Backtest History & Favorites -->
+    <BacktestHistoryPanel
+      :runs="runs"
+      :selected-run-id="selectedRun?.id ?? null"
+      @inspect-run="$emit('inspect-run', $event)"
+      @restore-run-params="handleRestoreFromHistory"
+      @toggle-favorite="$emit('toggle-favorite', $event)"
+    />
+
     <div v-if="selectedRun" class="dub-card p-5 space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey }}
-          </h3>
-          <p class="text-xs text-zinc-500">Status: {{ selectedRun.status }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <button
+            type="button"
+            data-testid="active-toggle-favorite-btn"
+            :aria-pressed="selectedRun.isFavorite"
+            :aria-label="selectedRun.isFavorite ? t('strategies.history.unfavorite') : t('strategies.history.favorite')"
+            class="mt-0.5 text-lg leading-none transition-colors rounded"
+            :class="selectedRun.isFavorite ? 'text-amber-500 hover:text-amber-600' : 'text-zinc-400 hover:text-amber-500'"
+            @click="$emit('toggle-favorite', { runId: selectedRun.id, isFavorite: !selectedRun.isFavorite })"
+          >
+            {{ selectedRun.isFavorite ? '★' : '☆' }}
+          </button>
+          <div>
+            <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey }}
+            </h3>
+            <p class="text-xs text-zinc-500">Status: {{ selectedRun.status }}</p>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <AppButton
+            size="xs"
+            variant="subtle"
+            data-testid="active-restore-params-btn"
+            @click="restoreRunParams(selectedRun)"
+          >
+            {{ t('strategies.backtest.restore_params') }}
+          </AppButton>
+          <div class="w-40">
+            <AppInput
+              v-model="runVersionNotes"
+              size="sm"
+              :placeholder="t('strategies.backtest.version_notes_placeholder')"
+              data-testid="active-version-notes-input"
+            />
+          </div>
+          <AppButton
+            size="xs"
+            variant="secondary"
+            data-testid="active-save-version-btn"
+            :loading="runningAction"
+            :disabled="!selectedRun.strategyId"
+            @click="saveAsVersion('run')"
+          >
+            {{ t('strategies.backtest.save_as_version') }} v{{ nextRunVersionNumber }}
+          </AppButton>
+          <AppBadge
+            v-if="savedVersionNumber !== null"
+            variant="success"
+            size="xs"
+            data-testid="active-saved-version-badge"
+          >
+            {{ t('strategies.backtest.saved_as_prefix') }} v{{ savedVersionNumber }}
+          </AppBadge>
           <AppBadge
             v-if="selectedRun.ambiguousBarsCount > 0"
             variant="warning"
@@ -240,8 +392,32 @@
             <AppHelpTooltip v-bind="getTooltipProps('sqn')" @learn-more="openGlossary" />
           </span>
         </div>
-        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
-          <AppMetricCard :title="t('strategies.backtest.net_profit')" :value="selectedRun.metrics.netProfit.toFixed(2)" />
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="backtest-metrics-grid">
+          <AppMetricCard
+            :title="t('strategies.backtest.net_profit')"
+            :value="selectedRun.metrics.netProfit.toFixed(2)"
+            :value-class="selectedRun.metrics.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+          />
+          <AppMetricCard
+            :title="t('strategies.backtest.total_trades')"
+            :value="selectedRun.metrics.totalTrades"
+            data-testid="metric-total-trades"
+          />
+          <AppMetricCard
+            :title="t('strategies.backtest.won_lost')"
+            :value="`${selectedRun.metrics.winningTrades} / ${selectedRun.metrics.losingTrades}`"
+            data-testid="metric-won-lost"
+          />
+          <AppMetricCard
+            :title="t('strategies.backtest.win_rate')"
+            :value="`${selectedRun.metrics.winRatePct.toFixed(1)}%`"
+            data-testid="metric-win-rate"
+          />
+          <AppMetricCard
+            :title="t('strategies.backtest.payoff_ratio')"
+            :value="selectedRun.metrics.payoffRatio !== null && selectedRun.metrics.payoffRatio !== undefined ? `${selectedRun.metrics.payoffRatio.toFixed(2)}:1` : '—'"
+            data-testid="metric-payoff-ratio"
+          />
           <AppMetricCard :title="t('strategies.backtest.sharpe')" :value="selectedRun.metrics.sharpeRatio.toFixed(2)" />
           <AppMetricCard :title="t('strategies.backtest.sortino')" :value="selectedRun.metrics.sortinoRatio.toFixed(2)" />
           <AppMetricCard :title="t('strategies.backtest.max_dd')" :value="`${selectedRun.metrics.maxDrawdownPct.toFixed(2)}%`" />
@@ -289,7 +465,7 @@
       />
 
       <!-- Representative Picks Quick-Launch & Trades Table -->
-      <div v-if="selectedRunTrades.length > 0" class="space-y-3">
+      <div v-if="selectedRunTrades.length > 0 || loadingRunTrades" class="space-y-3">
         <div
           v-if="selectedRun.representativePicks"
           class="flex flex-wrap items-center gap-2"
@@ -324,7 +500,8 @@
           </AppButton>
         </div>
 
-        <div class="overflow-x-auto">
+        <AppSkeleton v-if="loadingRunTrades" height="h-48" data-testid="trades-loading-skeleton" />
+        <div v-else class="overflow-x-auto">
           <table class="min-w-full text-xs">
             <thead class="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
               <tr>
@@ -375,30 +552,15 @@
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
 
-    <div class="dub-card p-5 space-y-3">
-      <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">History</h3>
-      <AppEmptyState
-        v-if="runs.length === 0"
-        :title="t('strategies.backtest.empty_title')"
-        :description="t('strategies.backtest.empty_desc')"
-      />
-      <div v-else class="divide-y divide-zinc-100 dark:divide-zinc-800">
-        <div
-          v-for="r in runs"
-          :key="r.id"
-          class="py-2.5 flex items-center justify-between gap-2 cursor-pointer"
-          @click="$emit('inspect-run', r.id)"
-        >
-          <span class="text-xs font-medium text-zinc-800 dark:text-zinc-200">
-            {{ r.symbol }} · {{ r.timeframe }} ({{ r.status }})
-          </span>
-          <AppBadge variant="neutral" size="xs">
-            {{ r.metrics ? `${r.metrics.totalTrades} trades` : r.status }}
-          </AppBadge>
-        </div>
+        <AppPagination
+          v-if="selectedRunTradesPagination && selectedRunTradesPagination.totalItems > 0"
+          :current-page="selectedRunTradesPagination.page"
+          :page-size="selectedRunTradesPagination.pageSize"
+          :total-items="selectedRunTradesPagination.totalItems"
+          data-testid="trades-pagination"
+          @change="({ page, pageSize }) => selectedRun && $emit('load-trades-page', { runId: selectedRun.id, page, pageSize })"
+        />
       </div>
     </div>
 
@@ -440,11 +602,14 @@ import type {
   CandleSymbolInfo,
   CreateBacktestRunInput,
   ExecutionGuards,
+  PageMeta,
   RiskConfig,
   RunBenchmarks,
   RunCostSensitivity,
   StoreErrorInfo,
+  StrategyParamSpec,
   StrategyTemplate,
+  StrategyVersion,
   SymbolSpecOverride,
   TradeChartContext,
   UserStrategy,
@@ -452,6 +617,7 @@ import type {
 } from '../types'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
 import BacktestRiskConfigForm from './BacktestRiskConfigForm.vue'
+import BacktestHistoryPanel from './BacktestHistoryPanel.vue'
 import BacktestValidationSummary from './BacktestValidationSummary.vue'
 import BacktestBenchmarkChart from './BacktestBenchmarkChart.vue'
 import BacktestCostSensitivityPanel from './BacktestCostSensitivityPanel.vue'
@@ -460,10 +626,14 @@ import BacktestTradeInspectorDrawer from './BacktestTradeInspectorDrawer.vue'
 
 const props = withDefaults(defineProps<{
   strategies: UserStrategy[]
+  selectedStrategy?: UserStrategy | null
+  selectedVersions?: StrategyVersion[]
   catalog?: StrategyTemplate[]
   runs: BacktestRunSummary[]
   selectedRun: BacktestRunDetail | null
   selectedRunTrades: BacktestTrade[]
+  selectedRunTradesPagination?: PageMeta | null
+  loadingRunTrades?: boolean
   selectedRunBenchmarks?: RunBenchmarks | null
   selectedRunCostSensitivity?: RunCostSensitivity | null
   loadingBenchmarks?: boolean
@@ -476,7 +646,11 @@ const props = withDefaults(defineProps<{
   syncingCandles?: boolean
   candleSyncMessage?: string | null
 }>(), {
+  selectedStrategy: null,
+  selectedVersions: () => [],
   catalog: () => [],
+  selectedRunTradesPagination: null,
+  loadingRunTrades: false,
   selectedRunBenchmarks: null,
   selectedRunCostSensitivity: null,
   loadingBenchmarks: false,
@@ -491,6 +665,16 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   (e: 'run-backtest', payload: CreateBacktestRunInput): void
   (e: 'inspect-run', runId: string): void
+  (e: 'load-trades-page', payload: { runId: string; page: number; pageSize: number }): void
+  (e: 'toggle-favorite', payload: { runId: string; isFavorite: boolean }): void
+  (e: 'select-strategy', strategyId: string): void
+  (e: 'add-version', payload: {
+    strategyId: string
+    params: Record<string, number>
+    notes: string | null
+    riskConfig: RiskConfig
+    executionGuards: ExecutionGuards
+  }): void
   (e: 'inspect-trade', payload: { runId: string; tradeNumber: number; barsBefore: number; barsAfter: number }): void
   (e: 'clear-trade-inspector'): void
   (e: 'import-csv', payload: { symbol: string; timeframe: string; csvContent: string }): void
@@ -505,6 +689,20 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { getTooltipProps, openGlossary } = useContextualHelp()
 const selectedStrategyId = ref('')
+const selectedVersionId = ref('')
+const strategyParams = ref<Record<string, number>>({})
+const formVersionNotes = ref('')
+const runVersionNotes = ref('')
+const savedVersionNumber = ref<number | null>(null)
+const restoredNotice = ref<string | null>(null)
+const suppressNextVersionApply = ref(false)
+const pendingRestoreRunId = ref<string | null>(null)
+const pendingVersionSave = ref<{
+  strategyId: string
+  source: 'form' | 'run'
+  previousTopId: string | null
+} | null>(null)
+
 const symbol = ref('EURUSD')
 const timeframe = ref('M15')
 const initialBalance = ref('5000')
@@ -536,6 +734,89 @@ const clampedProgress = computed(() => {
   return Math.max(0, Math.min(100, Math.round(pct)))
 })
 
+const currentStrategy = computed<UserStrategy | null>(() => {
+  const fromList = props.strategies.find((s) => s.id === selectedStrategyId.value)
+  if (fromList) return fromList
+  if (props.selectedStrategy?.id === selectedStrategyId.value) return props.selectedStrategy
+  return null
+})
+
+const currentTemplate = computed<StrategyTemplate | null>(() => {
+  const key = currentStrategy.value?.templateKey ?? activePresetKey.value
+  if (!key) return null
+  return props.catalog.find((c) => c.key === key) ?? null
+})
+
+const strategyVersions = computed<StrategyVersion[]>(() =>
+  props.selectedVersions
+    .filter((v) => v.strategyId === selectedStrategyId.value)
+    .slice()
+    .sort((a, b) => b.versionNumber - a.versionNumber),
+)
+
+const nextVersionNumber = computed(() => {
+  const maxVer = Math.max(
+    currentStrategy.value?.activeVersion ?? 0,
+    ...strategyVersions.value.map((v) => v.versionNumber),
+  )
+  return maxVer + 1
+})
+
+const nextRunVersionNumber = computed(() => {
+  if (!props.selectedRun) return nextVersionNumber.value
+  if (props.selectedRun.strategyId === selectedStrategyId.value) return nextVersionNumber.value
+  const strat = props.strategies.find((s) => s.id === props.selectedRun?.strategyId)
+  return (strat?.activeVersion ?? 1) + 1
+})
+
+const paramEntries = computed<[string, StrategyParamSpec][]>(() =>
+  Object.entries(currentTemplate.value?.paramSchema ?? {}),
+)
+
+const formatParamLabel = (key: string): string =>
+  key
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+
+const cleanNumericParams = (raw: Record<string, number | string>): Record<string, number> => {
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    const n = Number(v)
+    if (Number.isFinite(n)) out[k] = n
+  }
+  return out
+}
+
+const onParamInput = (key: string, val: string, spec: StrategyParamSpec) => {
+  const parsed = spec.type === 'int' ? parseInt(val, 10) : parseFloat(val)
+  if (Number.isFinite(parsed)) {
+    strategyParams.value = { ...strategyParams.value, [key]: parsed }
+  }
+}
+
+const applyVersionToForm = (version: StrategyVersion) => {
+  const tpl = props.catalog.find((c) => c.key === version.templateKey) ?? currentTemplate.value
+  strategyParams.value = {
+    ...(tpl?.defaultParams ?? {}),
+    ...version.params,
+  }
+  if (version.riskConfig) {
+    riskConfig.value = createDefaultRiskConfig(version.riskConfig)
+  }
+  if (version.executionGuards) {
+    executionGuards.value = { ...version.executionGuards }
+  }
+}
+
+const onVersionSelectChange = () => {
+  const chosen = strategyVersions.value.find((v) => v.id === selectedVersionId.value)
+  if (chosen) {
+    applyVersionToForm(chosen)
+  }
+}
+
 const matchingDataset = computed<CandleSymbolInfo | null>(() => {
   const sym = symbol.value.trim().toUpperCase()
   const tf = timeframe.value.trim().toUpperCase()
@@ -552,24 +833,224 @@ const applyTemplatePreset = (tpl: StrategyTemplate) => {
   if (tpl.recommendedRiskConfig) {
     riskConfig.value = createDefaultRiskConfig(tpl.recommendedRiskConfig)
   }
+  strategyParams.value = { ...tpl.defaultParams }
   const matchingStrategy = props.strategies.find((s) => s.templateKey === tpl.key)
   if (matchingStrategy) {
     selectedStrategyId.value = matchingStrategy.id
   }
 }
 
+const restoreRunParams = (run: BacktestRunDetail) => {
+  const strategyChanged = Boolean(run.strategyId && selectedStrategyId.value !== run.strategyId)
+  if (strategyChanged) {
+    suppressNextVersionApply.value = true
+  }
+  if (run.strategyId) {
+    selectedStrategyId.value = run.strategyId
+  }
+  selectedVersionId.value = run.strategyVersionId || ''
+  symbol.value = run.symbol
+  timeframe.value = run.timeframe
+  initialBalance.value = String(run.initialBalance)
+  startDate.value = toDateOnly(run.startDate)
+  endDate.value = toDateOnly(run.endDate)
+  activePreset.value = null
+  hasUserEdited.value = true
+
+  const tpl = props.catalog.find((c) => c.key === run.templateKey)
+  if (tpl) {
+    activePresetKey.value = tpl.key
+    activePresetName.value = tpl.name
+  }
+  strategyParams.value = {
+    ...(tpl?.defaultParams ?? {}),
+    ...(run.params ?? {}),
+  }
+  riskConfig.value = createDefaultRiskConfig(run.riskConfig)
+  executionGuards.value = run.executionGuards
+    ? { ...run.executionGuards }
+    : createDefaultExecutionGuards()
+  validationConfig.value = run.validationConfig
+    ? {
+        ...run.validationConfig,
+        benchmarkConfig: { ...run.validationConfig.benchmarkConfig },
+        costSweepMultipliers: [...run.validationConfig.costSweepMultipliers],
+      }
+    : createDefaultValidationConfig()
+  symbolSpec.value = run.symbolSpec ? { ...run.symbolSpec } : null
+  restoredNotice.value = `${run.symbol} · ${run.timeframe}`
+}
+
+const handleRestoreFromHistory = (runId: string) => {
+  if (props.selectedRun?.id === runId) {
+    restoreRunParams(props.selectedRun)
+    return
+  }
+  pendingRestoreRunId.value = runId
+  const summary = props.runs.find((r) => r.id === runId)
+  if (summary) {
+    if (summary.strategyId && selectedStrategyId.value !== summary.strategyId) {
+      suppressNextVersionApply.value = true
+      selectedStrategyId.value = summary.strategyId
+    }
+    selectedVersionId.value = summary.strategyVersionId || ''
+    symbol.value = summary.symbol
+    timeframe.value = summary.timeframe
+    initialBalance.value = String(summary.initialBalance)
+    startDate.value = toDateOnly(summary.startDate)
+    endDate.value = toDateOnly(summary.endDate)
+    hasUserEdited.value = true
+  }
+  emit('inspect-run', runId)
+}
+
+const saveAsVersion = (source: 'form' | 'run') => {
+  const targetStrategyId = source === 'run' && props.selectedRun
+    ? props.selectedRun.strategyId
+    : selectedStrategyId.value
+  if (!targetStrategyId) return
+
+  let paramsToSave: Record<string, number>
+  let rc: RiskConfig
+  let eg: ExecutionGuards
+
+  if (source === 'run' && props.selectedRun) {
+    const runParams = cleanNumericParams(props.selectedRun.params ?? {})
+    paramsToSave = Object.keys(runParams).length > 0
+      ? runParams
+      : cleanNumericParams(strategyParams.value)
+    rc = props.selectedRun.riskConfig
+      ? createDefaultRiskConfig(props.selectedRun.riskConfig)
+      : riskConfig.value
+    eg = props.selectedRun.executionGuards
+      ? { ...props.selectedRun.executionGuards }
+      : executionGuards.value
+  } else {
+    paramsToSave = cleanNumericParams(strategyParams.value)
+    rc = riskConfig.value
+    eg = executionGuards.value
+  }
+
+  const notesRaw = source === 'run' ? runVersionNotes.value.trim() : formVersionNotes.value.trim()
+  const existingTopId =
+    props.selectedVersions.find((v) => v.strategyId === targetStrategyId)?.id ?? null
+
+  pendingVersionSave.value = {
+    strategyId: targetStrategyId,
+    source,
+    previousTopId: existingTopId,
+  }
+  savedVersionNumber.value = null
+
+  emit('add-version', {
+    strategyId: targetStrategyId,
+    params: paramsToSave,
+    notes: notesRaw || null,
+    riskConfig: rc,
+    executionGuards: eg,
+  })
+}
+
 watch(
   selectedStrategyId,
   (id) => {
+    if (!id) return
+    savedVersionNumber.value = null
+    emit('select-strategy', id)
+
     const strat = props.strategies.find((s) => s.id === id)
     if (!strat) return
     const tpl = props.catalog.find((c) => c.key === strat.templateKey)
     if (tpl) {
       activePresetKey.value = tpl.key
       activePresetName.value = tpl.name
-      if (tpl.recommendedRiskConfig) {
-        riskConfig.value = createDefaultRiskConfig(tpl.recommendedRiskConfig)
+      if (!suppressNextVersionApply.value) {
+        if (tpl.recommendedRiskConfig) {
+          riskConfig.value = createDefaultRiskConfig(tpl.recommendedRiskConfig)
+        }
+        strategyParams.value = { ...tpl.defaultParams }
       }
+    }
+
+    if (!suppressNextVersionApply.value) {
+      const loaded = props.selectedVersions
+        .filter((v) => v.strategyId === id)
+        .slice()
+        .sort((a, b) => b.versionNumber - a.versionNumber)
+      if (loaded.length > 0) {
+        const chosen = loaded.find((v) => v.versionNumber === strat.activeVersion) ?? loaded[0]
+        selectedVersionId.value = chosen.id
+        applyVersionToForm(chosen)
+      } else {
+        selectedVersionId.value = ''
+      }
+    }
+  },
+)
+
+watch(
+  () => props.selectedVersions,
+  (versions) => {
+    const pending = pendingVersionSave.value
+    if (pending) {
+      const matching = versions
+        .filter((v) => v.strategyId === pending.strategyId)
+        .slice()
+        .sort((a, b) => b.versionNumber - a.versionNumber)
+      const newest = matching[0]
+      if (newest && newest.id !== pending.previousTopId) {
+        if (selectedStrategyId.value === pending.strategyId) {
+          selectedVersionId.value = newest.id
+        }
+        savedVersionNumber.value = newest.versionNumber
+        if (pending.source === 'form') formVersionNotes.value = ''
+        else runVersionNotes.value = ''
+        pendingVersionSave.value = null
+        suppressNextVersionApply.value = false
+        return
+      }
+    }
+
+    const forSelected = versions
+      .filter((v) => v.strategyId === selectedStrategyId.value)
+      .slice()
+      .sort((a, b) => b.versionNumber - a.versionNumber)
+
+    if (suppressNextVersionApply.value) {
+      if (forSelected.length > 0) {
+        suppressNextVersionApply.value = false
+      }
+      return
+    }
+
+    if (forSelected.length === 0) return
+    const strat = currentStrategy.value
+    const chosen =
+      forSelected.find((v) => v.id === selectedVersionId.value) ??
+      forSelected.find((v) => v.versionNumber === strat?.activeVersion) ??
+      forSelected[0]
+    if (chosen) {
+      selectedVersionId.value = chosen.id
+      applyVersionToForm(chosen)
+    }
+  },
+)
+
+watch(
+  () => props.runningAction,
+  (running, prevRunning) => {
+    if (prevRunning && !running && pendingVersionSave.value) {
+      pendingVersionSave.value = null
+    }
+  },
+)
+
+watch(
+  () => props.selectedRun,
+  (run) => {
+    if (run && pendingRestoreRunId.value === run.id) {
+      pendingRestoreRunId.value = null
+      restoreRunParams(run)
     }
   },
 )
@@ -721,13 +1202,16 @@ const submitSyncCandles = () => {
 
 const submitBacktest = () => {
   if (!selectedStrategyId.value) return
+  const cleanedParams = cleanNumericParams(strategyParams.value)
   emit('run-backtest', {
     strategyId: selectedStrategyId.value,
+    strategyVersionId: selectedVersionId.value || null,
     symbol: symbol.value.trim().toUpperCase(),
     timeframe: timeframe.value.trim().toUpperCase(),
     initialBalance: Number(initialBalance.value) || 5000,
     startDate: startDate.value.trim() || null,
     endDate: endDate.value.trim() || null,
+    paramsOverride: Object.keys(cleanedParams).length > 0 ? cleanedParams : undefined,
     riskConfig: riskConfig.value,
     executionGuards: executionGuards.value,
     validationConfig: validationConfig.value,
@@ -744,4 +1228,8 @@ const submitCsv = () => {
   })
   csvContent.value = ''
 }
+
+defineExpose({
+  restoreRunParams,
+})
 </script>

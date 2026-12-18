@@ -99,6 +99,14 @@ function compileSfc(source: string, id: string) {
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub
     if (dep === './AppTooltip.vue') return { template: '<span />' }
+    if (dep === './StrategyPresetSelector.vue') return StrategyPresetSelector
+    if (dep === './BacktestRiskConfigForm.vue') return BacktestRiskConfigForm
+    if (dep === './BacktestHistoryPanel.vue') return BacktestHistoryPanel
+    if (dep === './BacktestValidationSummary.vue') return BacktestValidationSummary
+    if (dep === './BacktestBenchmarkChart.vue') return BacktestBenchmarkChart
+    if (dep === './BacktestCostSensitivityPanel.vue') return BacktestCostSensitivityPanel
+    if (dep === './BacktestPeriodStabilityTable.vue') return BacktestPeriodStabilityTable
+    if (dep === './BacktestTradeInspectorDrawer.vue') return BacktestTradeInspectorDrawer
     throw new Error(`Unexpected import in ${id}: ${dep}`)
   }
   const fn = new Function('require', 'module', 'exports', js)
@@ -118,13 +126,19 @@ const AppButtonStub = {
 }
 
 const AppInputStub = {
-  props: ['modelValue', 'label', 'type', 'size', 'placeholder', 'disabled'],
+  props: ['modelValue', 'label', 'type', 'size', 'placeholder', 'disabled', 'hint', 'min', 'max', 'step'],
   emits: ['update:modelValue'],
-  template: '<label><span>{{ label }}</span><input :type="type || \'text\'" :value="modelValue" :placeholder="placeholder" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" /></label>',
+  template: '<label><span>{{ label }}</span><input :type="type || \'text\'" :value="modelValue" :placeholder="placeholder" :disabled="disabled" :min="min" :max="max" :step="step" @input="$emit(\'update:modelValue\', $event.target.value)" /></label>',
+}
+
+const AppPaginationStub = {
+  props: ['currentPage', 'pageSize', 'totalItems'],
+  emits: ['update:currentPage', 'update:pageSize', 'change'],
+  template: '<div class="app-pagination-stub" :data-page="currentPage" :data-size="pageSize" :data-total="totalItems"><button type="button" data-testid="pagination-next-btn" @click="$emit(\'change\', { page: currentPage + 1, pageSize })">Next</button></div>',
 }
 
 const AppMetricCardStub = {
-  props: ['title', 'value', 'subtitle'],
+  props: ['title', 'value', 'subtitle', 'valueClass'],
   template: '<div class="app-metric-card"><span>{{ title }}</span><strong>{{ value }}</strong></div>',
 }
 
@@ -147,11 +161,13 @@ const AppErrorBannerStub = {
 const AppHelpTooltip = compileSfc(readCommon('AppHelpTooltip'), 'AppHelpTooltip')
 const StrategyPresetSelector = compileSfc(readComponent('StrategyPresetSelector'), 'StrategyPresetSelector')
 const BacktestRiskConfigForm = compileSfc(readComponent('BacktestRiskConfigForm'), 'BacktestRiskConfigForm')
+const BacktestHistoryPanel = compileSfc(readComponent('BacktestHistoryPanel'), 'BacktestHistoryPanel')
 const BacktestValidationSummary = compileSfc(readComponent('BacktestValidationSummary'), 'BacktestValidationSummary')
 const BacktestBenchmarkChart = compileSfc(readComponent('BacktestBenchmarkChart'), 'BacktestBenchmarkChart')
 const BacktestCostSensitivityPanel = compileSfc(readComponent('BacktestCostSensitivityPanel'), 'BacktestCostSensitivityPanel')
 const BacktestPeriodStabilityTable = compileSfc(readComponent('BacktestPeriodStabilityTable'), 'BacktestPeriodStabilityTable')
 const BacktestTradeInspectorDrawer = compileSfc(readComponent('BacktestTradeInspectorDrawer'), 'BacktestTradeInspectorDrawer')
+const BacktestRunPanel = compileSfc(readComponent('BacktestRunPanel'), 'BacktestRunPanel')
 
 const globalComponents = {
   AppBadge: AppBadgeStub,
@@ -161,6 +177,7 @@ const globalComponents = {
   AppEmptyState: AppEmptyStateStub,
   AppSkeleton: AppSkeletonStub,
   AppErrorBanner: AppErrorBannerStub,
+  AppPagination: AppPaginationStub,
   AppHelpTooltip,
 }
 
@@ -245,6 +262,9 @@ describe('Spec 010 components', () => {
       warnings: ['Spread-to-SL ratio > 0.15'],
       dataIntegrityPassed: true,
       representativePicks: { winningTp: 1, losingSl: 2, signalClose: null },
+      isFavorite: false,
+      startDate: null,
+      endDate: null,
       params: {},
       equityCurve: [],
       riskConfig: null,
@@ -264,7 +284,7 @@ describe('Spec 010 components', () => {
         passed: true,
       },
       metrics: {
-        totalTrades: 1, winningTrades: 1, losingTrades: 0, winRatePct: 100,
+        totalTrades: 1, winningTrades: 1, losingTrades: 0, winRatePct: 100, payoffRatio: null,
         netProfit: 250, grossProfit: 250, grossLoss: 0, profitFactor: null, expectancy: 250,
         maxDrawdownUsd: 0, maxDrawdownPct: 0, sharpeRatio: 1.5, sortinoRatio: 2.0,
         calmarRatio: 3.0, cagrPct: 15, ulcerIndex: 0.1, var95Pct: 0.5, cvar95Pct: 0.7,
@@ -272,7 +292,7 @@ describe('Spec 010 components', () => {
         skippedRiskTooSmallCount: 3, spreadBlockedCount: 5, exposurePct: 12.5, turnoverPer30d: 8.4,
       },
       isMetrics: {
-        totalTrades: 10, winningTrades: 6, losingTrades: 4, winRatePct: 60,
+        totalTrades: 10, winningTrades: 6, losingTrades: 4, winRatePct: 60, payoffRatio: 1.67,
         netProfit: 300, grossProfit: 500, grossLoss: 200, profitFactor: 2.5, expectancy: 30,
         maxDrawdownUsd: 50, maxDrawdownPct: 0.5, sharpeRatio: 1.8, sortinoRatio: 2.2,
         calmarRatio: 3.5, cagrPct: 20, ulcerIndex: 0.2, var95Pct: 0.6, cvar95Pct: 0.8,
@@ -280,7 +300,7 @@ describe('Spec 010 components', () => {
         skippedRiskTooSmallCount: 0, spreadBlockedCount: 0, exposurePct: 14, turnoverPer30d: 9,
       },
       oosMetrics: {
-        totalTrades: 5, winningTrades: 3, losingTrades: 2, winRatePct: 60,
+        totalTrades: 5, winningTrades: 3, losingTrades: 2, winRatePct: 60, payoffRatio: 1.67,
         netProfit: 120, grossProfit: 200, grossLoss: 80, profitFactor: 2.5, expectancy: 24,
         maxDrawdownUsd: 30, maxDrawdownPct: 0.3, sharpeRatio: 1.4, sortinoRatio: 1.9,
         calmarRatio: 2.9, cagrPct: 15, ulcerIndex: 0.2, var95Pct: 0.6, cvar95Pct: 0.8,
@@ -508,5 +528,224 @@ describe('Spec 010 components', () => {
     // Loading state
     await wrapper.setProps({ loading: true })
     expect(wrapper.find('[data-testid="inspector-skeleton"]').exists()).toBe(true)
+  })
+
+  it('BacktestHistoryPanel filters All/Favorites, toggles favorites, and emits inspect-run & restore-run-params', async () => {
+    const baseMetrics = {
+      totalTrades: 24, winningTrades: 15, losingTrades: 9, winRatePct: 62.5, payoffRatio: 1.85,
+      netProfit: 640.5, grossProfit: 900, grossLoss: 259.5, profitFactor: 3.47, expectancy: 26.6,
+      maxDrawdownUsd: 80, maxDrawdownPct: 0.8, sharpeRatio: 2.1, sortinoRatio: 2.6,
+      calmarRatio: 4.0, cagrPct: 25, ulcerIndex: 0.3, var95Pct: 0.5, cvar95Pct: 0.8,
+      avgR: 0.5, expectancyR: 0.5, sqn: 2.1, totalSwapUsd: 0,
+      skippedRiskTooSmallCount: 0, spreadBlockedCount: 0, exposurePct: 20, turnoverPer30d: 10,
+    }
+    const runs = [
+      {
+        id: 'r1', strategyId: 's1', strategyVersionId: 'v1', templateKey: 'ema_atr_trend',
+        symbol: 'EURUSD', timeframe: 'M15', initialBalance: 5000, spreadPoints: 10, commissionPerLot: 7, slippagePoints: 2,
+        status: 'completed', progressPct: 100, ambiguousBarsCount: 0, reconciliationOk: true, reconciliationDelta: 0,
+        errorMessage: null, metrics: baseMetrics, validationMode: 'single' as const, warnings: [],
+        dataIntegrityPassed: true, representativePicks: null, isFavorite: true,
+        startDate: '2026-01-01T00:00:00Z', endDate: '2026-03-01T23:59:59Z',
+        createdAt: '2026-03-02T00:00:00Z', startedAt: null, completedAt: null, updatedAt: '2026-03-02T00:00:00Z',
+      },
+      {
+        id: 'r2', strategyId: 's1', strategyVersionId: 'v1', templateKey: 'ema_atr_trend',
+        symbol: 'GBPUSD', timeframe: 'H1', initialBalance: 5000, spreadPoints: 10, commissionPerLot: 7, slippagePoints: 2,
+        status: 'completed', progressPct: 100, ambiguousBarsCount: 0, reconciliationOk: true, reconciliationDelta: 0,
+        errorMessage: null, metrics: { ...baseMetrics, netProfit: -120, winRatePct: 40 }, validationMode: 'single' as const, warnings: [],
+        dataIntegrityPassed: true, representativePicks: null, isFavorite: false,
+        startDate: null, endDate: null,
+        createdAt: '2026-03-01T00:00:00Z', startedAt: null, completedAt: null, updatedAt: '2026-03-01T00:00:00Z',
+      },
+    ]
+
+    const wrapper = mount(BacktestHistoryPanel, {
+      props: { runs, selectedRunId: 'r1' },
+      global: { components: globalComponents },
+    })
+
+    expect(wrapper.find('[data-testid="history-filter-all"]').text()).toContain('(2)')
+    expect(wrapper.find('[data-testid="history-filter-favorites"]').text()).toContain('(1)')
+    expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('24')
+    expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('62.5%')
+    expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('+640.50')
+
+    await wrapper.find('[data-testid="history-filter-favorites"]').trigger('click')
+    expect(wrapper.find('[data-testid="history-run-r1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="history-run-r2"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="toggle-favorite-r1"]').trigger('click')
+    expect(wrapper.emitted('toggle-favorite')?.[0]).toEqual([{ runId: 'r1', isFavorite: false }])
+
+    await wrapper.find('[data-testid="open-results-r1"]').trigger('click')
+    expect(wrapper.emitted('inspect-run')?.[0]).toEqual(['r1'])
+
+    await wrapper.find('[data-testid="restore-params-r1"]').trigger('click')
+    expect(wrapper.emitted('restore-run-params')?.[0]).toEqual(['r1'])
+  })
+
+  it('BacktestRunPanel renders trade metrics & payoffRatio, paginated trades, editable params, restoreRunParams, and Save as vN+1', async () => {
+    const catalog: StrategyTemplate[] = [
+      {
+        key: 'ema_atr_trend',
+        name: 'EMA ATR Trend',
+        description: 'Trend',
+        defaultParams: { fast_period: 12, slow_period: 26 },
+        paramSchema: {
+          fast_period: { type: 'int', min: 2, max: 100 },
+          slow_period: { type: 'int', min: 5, max: 200 },
+        },
+        supportedTimeframes: ['M15', 'H1'],
+        marketRegime: 'trend',
+        recommendedRiskConfig: createDefaultRiskConfig(),
+      },
+    ]
+    const strategies = [
+      { id: 's1', name: 'My EMA', templateKey: 'ema_atr_trend', description: null, activeVersion: 1, createdAt: 'c', updatedAt: 'u' },
+    ]
+    const versions = [
+      {
+        id: 'v1',
+        strategyId: 's1',
+        versionNumber: 1,
+        templateKey: 'ema_atr_trend',
+        params: { fast_period: 10, slow_period: 24 },
+        causalityMode: 'closed_bar_t_to_t_plus_1',
+        notes: 'Initial',
+        riskConfig: createDefaultRiskConfig({ slMode: 'pips', slPips: 18 } as any),
+        executionGuards: { sessionStartUtc: 8, sessionEndUtc: 16, maxSpreadPips: 1.5, maxSpreadToSlRatio: 0.12 },
+        createdAt: 'c',
+      },
+    ]
+    const selectedRun: BacktestRunDetail = {
+      id: 'r1',
+      strategyId: 's1',
+      strategyVersionId: 'v1',
+      templateKey: 'ema_atr_trend',
+      symbol: 'GBPUSD',
+      timeframe: 'H1',
+      initialBalance: 10000,
+      spreadPoints: 10,
+      commissionPerLot: 7,
+      slippagePoints: 2,
+      status: 'completed',
+      progressPct: 100,
+      ambiguousBarsCount: 0,
+      reconciliationOk: true,
+      reconciliationDelta: 0,
+      errorMessage: null,
+      validationMode: 'single',
+      warnings: [],
+      dataIntegrityPassed: true,
+      representativePicks: { winningTp: 1, losingSl: null, signalClose: null },
+      isFavorite: false,
+      startDate: '2026-01-01T00:00:00Z',
+      endDate: '2026-02-01T23:59:59Z',
+      params: { fast_period: 8, slow_period: 21 },
+      equityCurve: [],
+      riskConfig: createDefaultRiskConfig({ slMode: 'pips', slPips: 22 } as any),
+      executionGuards: createDefaultExecutionGuards(),
+      validationConfig: createDefaultValidationConfig(),
+      symbolSpec: null,
+      dataIntegrity: null,
+      metrics: {
+        totalTrades: 30, winningTrades: 18, losingTrades: 12, winRatePct: 60, payoffRatio: 2.35,
+        netProfit: 820, grossProfit: 1200, grossLoss: 380, profitFactor: 3.16, expectancy: 27.3,
+        maxDrawdownUsd: 90, maxDrawdownPct: 0.9, sharpeRatio: 2.0, sortinoRatio: 2.5,
+        calmarRatio: 3.8, cagrPct: 22, ulcerIndex: 0.3, var95Pct: 0.6, cvar95Pct: 0.9,
+        avgR: 0.6, expectancyR: 0.6, sqn: 2.2, totalSwapUsd: 0,
+        skippedRiskTooSmallCount: 0, spreadBlockedCount: 0, exposurePct: 15, turnoverPer30d: 9,
+      },
+      isMetrics: null,
+      oosMetrics: null,
+      createdAt: '2026-02-02T00:00:00Z',
+      startedAt: null,
+      completedAt: null,
+      updatedAt: '2026-02-02T00:00:00Z',
+    }
+    const trades: BacktestTrade[] = [
+      {
+        tradeNumber: 1, symbol: 'GBPUSD', side: 'BUY', volumeLots: 0.1,
+        entryTime: '2026-01-05T08:00:00Z', entryPrice: 1.25, exitTime: '2026-01-05T12:00:00Z',
+        exitPrice: 1.255, sl: 1.248, tp: 1.255, exitReason: 'TP', grossPnl: 50, commission: 0.7, netPnl: 49.3,
+        intraBarAmbiguous: false, initialSl: 1.248, finalSl: 1.248, initialRiskUsd: 20, rMultiple: 2.46,
+        swapUsd: 0, beTriggeredAt: null,
+      },
+    ]
+
+    const wrapper = mount(BacktestRunPanel, {
+      props: {
+        strategies,
+        selectedStrategy: strategies[0],
+        selectedVersions: versions,
+        catalog,
+        runs: [selectedRun],
+        selectedRun,
+        selectedRunTrades: trades,
+        selectedRunTradesPagination: { page: 1, pageSize: 20, totalItems: 30, totalPages: 2, hasNext: true, hasPrev: false },
+        loadingRunTrades: false,
+        candleSymbols: [],
+        runningAction: false,
+      },
+      global: {
+        components: globalComponents,
+        stubs: { Teleport: true },
+      },
+    })
+
+    await Vue.nextTick()
+
+    // Trade summary metrics + payoffRatio
+    expect(wrapper.find('[data-testid="metric-total-trades"]').text()).toContain('30')
+    expect(wrapper.find('[data-testid="metric-won-lost"]').text()).toContain('18 / 12')
+    expect(wrapper.find('[data-testid="metric-win-rate"]').text()).toContain('60.0%')
+    expect(wrapper.find('[data-testid="metric-payoff-ratio"]').text()).toContain('2.35:1')
+
+    // select-strategy emitted automatically when strategy selected
+    expect(wrapper.emitted('select-strategy')?.[0]).toEqual(['s1'])
+
+    // AppPagination emits load-trades-page
+    await wrapper.find('[data-testid="pagination-next-btn"]').trigger('click')
+    expect(wrapper.emitted('load-trades-page')?.[0]).toEqual([{ runId: 'r1', page: 2, pageSize: 20 }])
+
+    // Edit strategy parameter and submit backtest -> sends paramsOverride
+    const fastInput = wrapper.find('[data-testid="param-input-fast_period"] input')
+    await fastInput.setValue('15')
+    await wrapper.find('form').trigger('submit.prevent')
+    expect(wrapper.emitted('run-backtest')?.[0]?.[0]).toMatchObject({
+      strategyId: 's1',
+      strategyVersionId: 'v1',
+      paramsOverride: { fast_period: 15, slow_period: 24 },
+    })
+
+    // Save as v2 from form emits add-version with riskConfig + executionGuards
+    await wrapper.find('[data-testid="form-version-notes-input"] input').setValue('Tuned 15/24')
+    await wrapper.find('[data-testid="form-save-version-btn"]').trigger('click')
+    expect(wrapper.emitted('add-version')?.[0]?.[0]).toMatchObject({
+      strategyId: 's1',
+      params: { fast_period: 15, slow_period: 24 },
+      notes: 'Tuned 15/24',
+      riskConfig: expect.objectContaining({ slMode: 'pips', slPips: 18 }),
+      executionGuards: expect.objectContaining({ sessionStartUtc: 8, sessionEndUtc: 16 }),
+    })
+
+    // Updating selectedVersions selects v2 and displays Saved as v2 badge
+    const v2 = { ...versions[0], id: 'v2', versionNumber: 2, params: { fast_period: 15, slow_period: 24 }, notes: 'Tuned 15/24' }
+    await wrapper.setProps({ selectedVersions: [v2, versions[0]] })
+    expect(wrapper.find('[data-testid="saved-version-badge"]').text()).toContain('Saved as v2')
+
+    // Restore Params from active run populates form + shows confirmation notice
+    await wrapper.find('[data-testid="active-restore-params-btn"]').trigger('click')
+    expect(wrapper.find('[data-testid="restore-params-notice"]').exists()).toBe(true)
+    expect((wrapper.find('[data-testid="param-input-fast_period"] input').element as HTMLInputElement).value).toBe('8')
+
+    // Nullable payoffRatio renders em-dash
+    await wrapper.setProps({
+      selectedRun: { ...selectedRun, metrics: { ...selectedRun.metrics!, payoffRatio: null } },
+      loadingRunTrades: true,
+    })
+    expect(wrapper.find('[data-testid="metric-payoff-ratio"]').text()).toContain('—')
+    expect(wrapper.find('[data-testid="trades-loading-skeleton"]').exists()).toBe(true)
   })
 })

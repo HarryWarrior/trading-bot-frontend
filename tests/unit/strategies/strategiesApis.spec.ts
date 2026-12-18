@@ -102,6 +102,103 @@ describe('strategiesApi mappers and HTTP calls', () => {
       trailMode: 'none',
     })
   })
+
+  it('serializes riskConfig and executionGuards in createStrategy and addVersion and maps version fields', async () => {
+    const riskConfig = {
+      slMode: 'pips' as const,
+      slAtrMult: null,
+      slPips: 20,
+      tpMode: 'rr_multiple' as const,
+      targetRr: 2.5,
+      tpAtrMult: null,
+      tpPips: null,
+      sizingMode: 'risk_pct_equity' as const,
+      fixedLots: null,
+      riskPct: 1,
+      riskUsd: null,
+      beTriggerR: 1,
+      beOffsetPips: 1,
+      trailMode: 'none' as const,
+      trailAtrMult: null,
+      trailRMult: null,
+    }
+    const executionGuards = {
+      sessionStartUtc: 7,
+      sessionEndUtc: 17,
+      maxSpreadPips: 2.0,
+      maxSpreadToSlRatio: 0.15,
+    }
+    const verDto = {
+      id: 'v2',
+      strategy_id: 's1',
+      version_number: 2,
+      template_key: 'ema_atr_trend',
+      params: { fast_period: 15 },
+      causality_mode: 'closed_bar_t_to_t_plus_1',
+      notes: 'Tuned fast EMA',
+      risk_config: {
+        sl_mode: 'pips',
+        sl_atr_mult: null,
+        sl_pips: 20,
+        tp_mode: 'rr_multiple',
+        target_rr: 2.5,
+        tp_atr_mult: null,
+        tp_pips: null,
+        sizing_mode: 'risk_pct_equity',
+        fixed_lots: null,
+        risk_pct: 1,
+        risk_usd: null,
+        be_trigger_r: 1,
+        be_offset_pips: 1,
+        trail_mode: 'none',
+        trail_atr_mult: null,
+        trail_r_mult: null,
+      },
+      execution_guards: {
+        session_start_utc: 7,
+        session_end_utc: 17,
+        max_spread_pips: 2.0,
+        max_spread_to_sl_ratio: 0.15,
+      },
+      created_at: '2026-12-18T00:00:00Z',
+    }
+    const stratDto = {
+      id: 's1',
+      name: 'Trend',
+      template_key: 'ema_atr_trend',
+      description: null,
+      active_version: 2,
+      created_at: '2026-12-18T00:00:00Z',
+      updated_at: '2026-12-18T00:00:00Z',
+    }
+
+    fetchMock.mockResolvedValueOnce(ok({ strategy: stratDto, version: verDto }))
+    const created = await strategiesApi.createStrategy({
+      name: 'Trend',
+      templateKey: 'ema_atr_trend',
+      params: { fast_period: 15 },
+      riskConfig,
+      executionGuards,
+    })
+    expect(fetchMock.mock.calls[0][1].body.risk_config).toMatchObject({ sl_mode: 'pips', sl_pips: 20 })
+    expect(fetchMock.mock.calls[0][1].body.execution_guards).toMatchObject({ session_start_utc: 7, max_spread_pips: 2.0 })
+    expect(created.version.riskConfig?.slPips).toBe(20)
+    expect(created.version.executionGuards?.sessionEndUtc).toBe(17)
+
+    fetchMock.mockResolvedValueOnce(ok({ version: verDto }))
+    const v2 = await strategiesApi.addVersion('s1', { fast_period: 15 }, 'Tuned fast EMA', {
+      riskConfig,
+      executionGuards,
+    })
+    expect(fetchMock.mock.calls[1][0]).toBe('/strategies/s1/versions')
+    expect(fetchMock.mock.calls[1][1].body).toMatchObject({
+      params: { fast_period: 15 },
+      notes: 'Tuned fast EMA',
+      risk_config: { sl_mode: 'pips', sl_pips: 20 },
+      execution_guards: { session_start_utc: 7, session_end_utc: 17 },
+    })
+    expect(v2.versionNumber).toBe(2)
+  })
 })
 
 describe('backtesterApi mappers and HTTP calls', () => {
@@ -521,6 +618,86 @@ describe('backtesterApi mappers and HTTP calls', () => {
     expect(ctx.windowTruncated).toBe(true)
     expect(ctx.anchorGapBars).toBe(42)
     expect(toTradeChartContext(ctxDto).trade.beTriggeredAt).toBe('2026-02-01T10:00:00Z')
+  })
+
+  it('maps payoffRatio, isFavorite, startDate/endDate, paramsOverride, favoritesOnly filter, and setRunFavorite', async () => {
+    const runDto = {
+      id: 'r-fav/1',
+      strategy_id: 's1',
+      strategy_version_id: 'v1',
+      template_key: 'ema_atr_trend',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initial_balance: 10000,
+      spread_points: 10,
+      commission_per_lot: 7,
+      slippage_points: 2,
+      status: 'completed',
+      progress_pct: 100,
+      ambiguous_bars_count: 0,
+      reconciliation_ok: true,
+      reconciliation_delta: 0,
+      error_message: null,
+      is_favorite: true,
+      start_date: '2026-01-01T00:00:00Z',
+      end_date: '2026-03-01T23:59:59Z',
+      params: { fast_period: 8 },
+      metrics: {
+        total_trades: 10,
+        winning_trades: 6,
+        losing_trades: 4,
+        win_rate_pct: 60,
+        payoff_ratio: 2.15,
+        net_profit: 500,
+        gross_profit: 800,
+        gross_loss: 300,
+        profit_factor: 2.67,
+        expectancy: 50,
+        max_drawdown_usd: 100,
+        max_drawdown_pct: 1,
+        sharpe_ratio: 1.8,
+        sortino_ratio: 2.2,
+        calmar_ratio: 3.1,
+        cagr_pct: 20,
+        ulcer_index: 0.4,
+        var_95_pct: 0.7,
+        cvar_95_pct: 0.9,
+      },
+      equity_curve: [],
+      created_at: '2026-12-18T00:00:00Z',
+      started_at: null,
+      completed_at: null,
+      updated_at: '2026-12-18T00:00:00Z',
+    }
+
+    fetchMock.mockResolvedValueOnce(ok({
+      items: [runDto],
+      pagination: { page: 1, page_size: 50, total_items: 1, total_pages: 1, has_next: false, has_prev: false },
+    }))
+    const favPage = await backtesterApi.listRuns(1, 50, true)
+    expect(fetchMock.mock.calls[0][1].query).toEqual({ page: 1, page_size: 50, favorites_only: true })
+    expect(favPage.items[0].isFavorite).toBe(true)
+    expect(favPage.items[0].startDate).toBe('2026-01-01T00:00:00Z')
+    expect(favPage.items[0].endDate).toBe('2026-03-01T23:59:59Z')
+    expect(favPage.items[0].metrics?.payoffRatio).toBe(2.15)
+
+    fetchMock.mockResolvedValueOnce(ok({ run: { ...runDto, is_favorite: false } }))
+    const updated = await backtesterApi.setRunFavorite('r-fav/1', false)
+    expect(fetchMock.mock.calls[1][0]).toBe('/backtester/runs/r-fav%2F1/favorite')
+    expect(fetchMock.mock.calls[1][1].method).toBe('PATCH')
+    expect(fetchMock.mock.calls[1][1].body).toEqual({ is_favorite: false })
+    expect(updated.isFavorite).toBe(false)
+
+    fetchMock.mockResolvedValueOnce(ok({ run: runDto }))
+    await backtesterApi.createRun({
+      strategyId: 's1',
+      strategyVersionId: 'v1',
+      symbol: 'EURUSD',
+      timeframe: 'M15',
+      initialBalance: 10000,
+      paramsOverride: { fast_period: 8, slow_period: 21 },
+    })
+    expect(fetchMock.mock.calls[2][1].body.params_override).toEqual({ fast_period: 8, slow_period: 21 })
   })
 })
 

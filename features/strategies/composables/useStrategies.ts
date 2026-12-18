@@ -16,6 +16,8 @@ export const useStrategies = () => {
     syncCandlesFromMt5: store.syncCandlesFromMt5,
     runBacktest: store.runBacktest,
     inspectRun: store.inspectRun,
+    loadRunTradesPage: store.loadRunTradesPage,
+    toggleRunFavorite: store.toggleRunFavorite,
     loadRunBenchmarks: store.loadRunBenchmarks,
     loadRunCostSensitivity: store.loadRunCostSensitivity,
     loadTradeContext: store.loadTradeContext,

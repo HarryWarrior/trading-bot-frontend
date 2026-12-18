@@ -12,7 +12,6 @@ import type {
   CostSensitivityReport,
   CreateBacktestRunInput,
   DataIntegrityReport,
-  ExecutionGuards,
   MissingFillPolicy,
   PageResult,
   PeriodMetrics,
@@ -26,7 +25,17 @@ import type {
   ValidationConfig,
   ValidationMode,
 } from '../types'
-import { toPageMeta, toRiskConfig, toRiskConfigDto, type RiskConfigDto } from './strategiesApi'
+import {
+  toExecutionGuards,
+  toExecutionGuardsDto,
+  toPageMeta,
+  toRiskConfig,
+  toRiskConfigDto,
+  type ExecutionGuardsDto,
+  type RiskConfigDto,
+} from './strategiesApi'
+
+export { toExecutionGuards, toExecutionGuardsDto }
 
 interface PaginationDto {
   page: number
@@ -35,13 +44,6 @@ interface PaginationDto {
   total_pages: number
   has_next: boolean
   has_prev: boolean
-}
-
-interface ExecutionGuardsDto {
-  session_start_utc: number | null
-  session_end_utc: number | null
-  max_spread_pips: number | null
-  max_spread_to_sl_ratio: number
 }
 
 interface BenchmarkConfigDto {
@@ -100,6 +102,7 @@ interface RiskMetricsDto {
   winning_trades: number
   losing_trades: number
   win_rate_pct: number
+  payoff_ratio?: number | null
   net_profit: number
   gross_profit: number
   gross_loss: number
@@ -153,6 +156,9 @@ interface BacktestRunSummaryDto {
   warnings?: string[]
   data_integrity_passed?: boolean | null
   representative_picks?: RepresentativePicksDto | null
+  is_favorite?: boolean
+  start_date?: string | null
+  end_date?: string | null
   created_at: string
   started_at: string | null
   completed_at: string | null
@@ -360,20 +366,6 @@ const toValidationMode = (val: string | null | undefined): ValidationMode => {
 const toMissingFillPolicy = (val: string | null | undefined): MissingFillPolicy =>
   val === 'ffill' ? 'ffill' : 'none'
 
-export const toExecutionGuards = (dto: ExecutionGuardsDto): ExecutionGuards => ({
-  sessionStartUtc: dto.session_start_utc ?? null,
-  sessionEndUtc: dto.session_end_utc ?? null,
-  maxSpreadPips: dto.max_spread_pips ?? null,
-  maxSpreadToSlRatio: dto.max_spread_to_sl_ratio ?? 0.15,
-})
-
-const toExecutionGuardsDto = (g: ExecutionGuards): ExecutionGuardsDto => ({
-  session_start_utc: g.sessionStartUtc,
-  session_end_utc: g.sessionEndUtc,
-  max_spread_pips: g.maxSpreadPips,
-  max_spread_to_sl_ratio: g.maxSpreadToSlRatio,
-})
-
 export const toValidationConfig = (dto: ValidationConfigDto): ValidationConfig => ({
   validationMode: toValidationMode(dto.validation_mode),
   oosRatio: dto.oos_ratio ?? 0.3,
@@ -467,6 +459,7 @@ export const toRiskMetrics = (dto: RiskMetricsDto): RiskMetrics => ({
   winningTrades: dto.winning_trades,
   losingTrades: dto.losing_trades,
   winRatePct: dto.win_rate_pct,
+  payoffRatio: dto.payoff_ratio ?? null,
   netProfit: dto.net_profit,
   grossProfit: dto.gross_profit,
   grossLoss: dto.gross_loss,
@@ -520,6 +513,9 @@ export const toBacktestRunSummary = (dto: BacktestRunSummaryDto): BacktestRunSum
   warnings: [...(dto.warnings ?? [])],
   dataIntegrityPassed: dto.data_integrity_passed ?? null,
   representativePicks: dto.representative_picks ? toRepresentativePicks(dto.representative_picks) : null,
+  isFavorite: Boolean(dto.is_favorite),
+  startDate: dto.start_date ?? null,
+  endDate: dto.end_date ?? null,
   createdAt: dto.created_at,
   startedAt: dto.started_at ?? null,
   completedAt: dto.completed_at ?? null,
@@ -772,6 +768,7 @@ export const backtesterApi = {
     if (startDate) body.start_date = startDate
     if (endDate) body.end_date = endDate
     if (payload.runSync !== undefined) body.run_sync = payload.runSync
+    if (payload.paramsOverride) body.params_override = payload.paramsOverride
     if (payload.riskConfig) body.risk_config = toRiskConfigDto(payload.riskConfig)
     if (payload.executionGuards) body.execution_guards = toExecutionGuardsDto(payload.executionGuards)
     if (payload.validationConfig) body.validation_config = toValidationConfigDto(payload.validationConfig)
@@ -781,10 +778,12 @@ export const backtesterApi = {
     return toBacktestRunDetail(data.run)
   },
 
-  async listRuns(page = 1, pageSize = 50): Promise<PageResult<BacktestRunSummary>> {
+  async listRuns(page = 1, pageSize = 50, favoritesOnly = false): Promise<PageResult<BacktestRunSummary>> {
+    const query: Record<string, unknown> = { page, page_size: pageSize }
+    if (favoritesOnly) query.favorites_only = true
     const data = await useApiClient().get<{ items: BacktestRunSummaryDto[]; pagination: PaginationDto }>(
       `${base}/runs`,
-      { page, page_size: pageSize },
+      query,
     )
     return { items: data.items.map(toBacktestRunSummary), pagination: toPageMeta(data.pagination) }
   },
@@ -794,7 +793,16 @@ export const backtesterApi = {
     return toBacktestRunDetail(data.run)
   },
 
-  async listRunTrades(runId: string, page = 1, pageSize = 100): Promise<PageResult<BacktestTrade>> {
+  async setRunFavorite(runId: string, isFavorite: boolean): Promise<BacktestRunDetail> {
+    const data = await useApiClient().patch<{ run: BacktestRunDetailDto } | BacktestRunDetailDto>(
+      `${base}/runs/${enc(runId)}/favorite`,
+      { is_favorite: isFavorite },
+    )
+    const dto = 'run' in data ? data.run : data
+    return toBacktestRunDetail(dto)
+  },
+
+  async listRunTrades(runId: string, page = 1, pageSize = 20): Promise<PageResult<BacktestTrade>> {
     const data = await useApiClient().get<{ items: SimulatedTradeDto[]; pagination: PaginationDto }>(
       `${base}/runs/${enc(runId)}/trades`,
       { page, page_size: pageSize },

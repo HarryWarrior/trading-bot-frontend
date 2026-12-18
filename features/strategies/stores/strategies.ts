@@ -17,7 +17,11 @@ import type {
   CreateBacktestRunInput,
   Deployment,
   ExecutionEvent,
+  ExecutionGuards,
+  PageMeta,
+  PageResult,
   PromoteLiveInput,
+  RiskConfig,
   RunBenchmarks,
   RunCostSensitivity,
   StoreErrorInfo,
@@ -32,6 +36,7 @@ const POLL_INTERVAL_MS = 800
 const MAX_POLL_TICKS = 120
 const CANDLE_SYNC_POLL_INTERVAL_MS = 1500
 const MAX_CANDLE_SYNC_POLL_TICKS = 45
+export const DEFAULT_TRADES_PAGE_SIZE = 20
 
 const isActiveRunStatus = (status: string): boolean => ACTIVE_RUN_STATUSES.has(status)
 
@@ -55,6 +60,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const runs = ref<BacktestRunSummary[]>([])
   const selectedRun = ref<BacktestRunDetail | null>(null)
   const selectedRunTrades = ref<BacktestTrade[]>([])
+  const selectedRunTradesPagination = ref<PageMeta | null>(null)
+  const loadingRunTrades = ref(false)
   const selectedRunBenchmarks = ref<RunBenchmarks | null>(null)
   const selectedRunCostSensitivity = ref<RunCostSensitivity | null>(null)
   const loadingBenchmarks = ref(false)
@@ -216,14 +223,32 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const loadRunTradesPage = async (
+    runId: string,
+    page = 1,
+    pageSize = DEFAULT_TRADES_PAGE_SIZE,
+  ): Promise<PageResult<BacktestTrade> | null> => {
+    loadingRunTrades.value = true
+    try {
+      const tradesPage = await backtesterApi.listRunTrades(runId, page, pageSize)
+      if (!selectedRun.value || selectedRun.value.id === runId) {
+        selectedRunTrades.value = tradesPage?.items ?? []
+        selectedRunTradesPagination.value = tradesPage?.pagination ?? null
+      }
+      return tradesPage
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      loadingRunTrades.value = false
+    }
+  }
+
   const loadCompletedRunArtifacts = async (runId: string) => {
-    const [tradesPage, symbols] = await Promise.all([
-      backtesterApi.listRunTrades(runId),
+    const [, symbols] = await Promise.all([
+      loadRunTradesPage(runId, 1, DEFAULT_TRADES_PAGE_SIZE),
       backtesterApi.listCandleSymbols(),
     ])
-    if (selectedRun.value?.id === runId) {
-      selectedRunTrades.value = tradesPage?.items ?? []
-    }
     if (Array.isArray(symbols)) {
       candleSymbols.value = symbols
     }
@@ -275,6 +300,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     params: Record<string, number>
     description?: string | null
     notes?: string | null
+    riskConfig?: RiskConfig | null
+    executionGuards?: ExecutionGuards | null
   }) => {
     runningAction.value = true
     clearError()
@@ -292,12 +319,32 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
-  const addVersion = async (strategyId: string, params: Record<string, number>, notes?: string | null) => {
+  const addVersion = async (
+    strategyId: string,
+    params: Record<string, number>,
+    notes?: string | null,
+    options?: {
+      riskConfig?: RiskConfig | null
+      executionGuards?: ExecutionGuards | null
+    },
+  ) => {
     runningAction.value = true
     clearError()
     try {
-      const version = await strategiesApi.addVersion(strategyId, params, notes)
+      const version = await strategiesApi.addVersion(strategyId, params, notes, options)
       selectedVersions.value = [version, ...selectedVersions.value]
+      strategies.value = strategies.value.map((s) =>
+        s.id === strategyId
+          ? { ...s, activeVersion: version.versionNumber, updatedAt: version.createdAt }
+          : s,
+      )
+      if (selectedStrategy.value?.id === strategyId) {
+        selectedStrategy.value = {
+          ...selectedStrategy.value,
+          activeVersion: version.versionNumber,
+          updatedAt: version.createdAt,
+        }
+      }
       return version
     } catch (err) {
       recordError(err)
@@ -497,6 +544,7 @@ export const useStrategiesStore = defineStore('strategies', () => {
       const detail = await backtesterApi.getRun(created.id)
       selectedRun.value = detail
       selectedRunTrades.value = []
+      selectedRunTradesPagination.value = null
       upsertRun(detail)
 
       if (detail.status === 'completed') {
@@ -524,19 +572,34 @@ export const useStrategiesStore = defineStore('strategies', () => {
       selectedRun.value = detail
       upsertRun(detail)
       if (detail.status === 'completed') {
-        const tradesPage = await backtesterApi.listRunTrades(runId)
-        selectedRunTrades.value = tradesPage?.items ?? []
+        await loadRunTradesPage(runId, 1, DEFAULT_TRADES_PAGE_SIZE)
         void Promise.allSettled([
           loadRunBenchmarks(runId),
           loadRunCostSensitivity(runId),
         ])
       } else {
         selectedRunTrades.value = []
+        selectedRunTradesPagination.value = null
         if (isActiveRunStatus(detail.status)) {
           pollRunStatus(runId)
         }
       }
       return detail
+    } catch (err) {
+      recordError(err)
+      return null
+    }
+  }
+
+  const toggleRunFavorite = async (runId: string, isFavorite: boolean): Promise<BacktestRunDetail | null> => {
+    clearError()
+    try {
+      const updated = await backtesterApi.setRunFavorite(runId, isFavorite)
+      upsertRun(updated)
+      if (selectedRun.value?.id === runId) {
+        selectedRun.value = updated
+      }
+      return updated
     } catch (err) {
       recordError(err)
       return null
@@ -554,6 +617,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     runs.value = []
     selectedRun.value = null
     selectedRunTrades.value = []
+    selectedRunTradesPagination.value = null
+    loadingRunTrades.value = false
     selectedRunBenchmarks.value = null
     selectedRunCostSensitivity.value = null
     loadingBenchmarks.value = false
@@ -702,6 +767,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     runs,
     selectedRun,
     selectedRunTrades,
+    selectedRunTradesPagination,
+    loadingRunTrades,
     selectedRunBenchmarks,
     selectedRunCostSensitivity,
     loadingBenchmarks,
@@ -734,6 +801,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     syncCandlesFromMt5,
     runBacktest,
     inspectRun,
+    loadRunTradesPage,
+    toggleRunFavorite,
     loadRunBenchmarks,
     loadRunCostSensitivity,
     loadTradeContext,

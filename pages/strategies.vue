@@ -65,10 +65,14 @@
     <BacktestRunPanel
       v-else-if="activeTab === 'backtest'"
       :strategies="strategies"
+      :selected-strategy="selectedStrategy"
+      :selected-versions="selectedVersions"
       :catalog="catalog"
       :runs="runs"
       :selected-run="selectedRun"
       :selected-run-trades="selectedRunTrades"
+      :selected-run-trades-pagination="selectedRunTradesPagination"
+      :loading-run-trades="loadingRunTrades"
       :selected-run-benchmarks="selectedRunBenchmarks"
       :selected-run-cost-sensitivity="selectedRunCostSensitivity"
       :loading-benchmarks="loadingBenchmarks"
@@ -82,6 +86,10 @@
       :candle-sync-message="candleSyncMessage"
       @run-backtest="onRunBacktest"
       @inspect-run="inspectRun"
+      @load-trades-page="onLoadTradesPage"
+      @toggle-favorite="onToggleFavorite"
+      @select-strategy="selectStrategy"
+      @add-version="onAddVersion"
       @inspect-trade="onInspectTrade"
       @clear-trade-inspector="clearTradeInspector"
       @import-csv="onImportCsv"
@@ -117,7 +125,7 @@ import {
   useQuoteStream,
   useStrategies,
 } from '~/features/strategies'
-import type { CreateBacktestRunInput, PromoteLiveInput } from '~/features/strategies'
+import type { CreateBacktestRunInput, ExecutionGuards, PromoteLiveInput, RiskConfig } from '~/features/strategies'
 
 const { t } = useI18n()
 useHead({ title: 'Strategies & Bots' })
@@ -127,10 +135,14 @@ const activeTab = ref<'catalog' | 'backtest' | 'execution'>('catalog')
 const {
   catalog,
   strategies,
+  selectedStrategy,
+  selectedVersions,
   candleSymbols,
   runs,
   selectedRun,
   selectedRunTrades,
+  selectedRunTradesPagination,
+  loadingRunTrades,
   selectedRunBenchmarks,
   selectedRunCostSensitivity,
   loadingBenchmarks,
@@ -156,10 +168,13 @@ const {
   loadWorkspace,
   selectStrategy,
   createStrategy,
+  addVersion,
   importCsv,
   syncCandlesFromMt5,
   runBacktest,
   inspectRun,
+  loadRunTradesPage,
+  toggleRunFavorite,
   loadTradeContext,
   stopBacktestPolling,
   createDeployment,
@@ -190,6 +205,27 @@ onBeforeUnmount(() => {
 
 const onRunBacktest = async (payload: CreateBacktestRunInput) => {
   await runBacktest(payload)
+}
+
+const onLoadTradesPage = async (payload: { runId: string; page: number; pageSize: number }) => {
+  await loadRunTradesPage(payload.runId, payload.page, payload.pageSize)
+}
+
+const onToggleFavorite = async (payload: { runId: string; isFavorite: boolean }) => {
+  await toggleRunFavorite(payload.runId, payload.isFavorite)
+}
+
+const onAddVersion = async (payload: {
+  strategyId: string
+  params: Record<string, number>
+  notes: string | null
+  riskConfig: RiskConfig
+  executionGuards: ExecutionGuards
+}) => {
+  await addVersion(payload.strategyId, payload.params, payload.notes, {
+    riskConfig: payload.riskConfig,
+    executionGuards: payload.executionGuards,
+  })
 }
 
 const onInspectTrade = async (payload: {

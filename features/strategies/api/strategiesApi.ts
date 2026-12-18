@@ -1,5 +1,6 @@
 import { useApiClient } from '~/composables/useApiClient'
 import type {
+  ExecutionGuards,
   MarketRegime,
   PageMeta,
   PageResult,
@@ -42,6 +43,13 @@ export interface RiskConfigDto {
   trail_r_mult: number | null
 }
 
+export interface ExecutionGuardsDto {
+  session_start_utc: number | null
+  session_end_utc: number | null
+  max_spread_pips: number | null
+  max_spread_to_sl_ratio: number
+}
+
 interface TemplateDto {
   key: string
   name: string
@@ -71,6 +79,8 @@ interface VersionDto {
   params: Record<string, number>
   causality_mode: string
   notes: string | null
+  risk_config?: RiskConfigDto | null
+  execution_guards?: ExecutionGuardsDto | null
   created_at: string
 }
 
@@ -144,6 +154,20 @@ export const toRiskConfigDto = (cfg: RiskConfig): RiskConfigDto => ({
   trail_r_mult: cfg.trailRMult,
 })
 
+export const toExecutionGuards = (dto: ExecutionGuardsDto): ExecutionGuards => ({
+  sessionStartUtc: dto.session_start_utc ?? null,
+  sessionEndUtc: dto.session_end_utc ?? null,
+  maxSpreadPips: dto.max_spread_pips ?? null,
+  maxSpreadToSlRatio: dto.max_spread_to_sl_ratio ?? 0.15,
+})
+
+export const toExecutionGuardsDto = (g: ExecutionGuards): ExecutionGuardsDto => ({
+  session_start_utc: g.sessionStartUtc,
+  session_end_utc: g.sessionEndUtc,
+  max_spread_pips: g.maxSpreadPips,
+  max_spread_to_sl_ratio: g.maxSpreadToSlRatio,
+})
+
 export const toStrategyTemplate = (dto: TemplateDto): StrategyTemplate => {
   const schema: Record<string, StrategyParamSpec> = {}
   for (const [k, v] of Object.entries(dto.param_schema ?? {})) {
@@ -179,6 +203,8 @@ export const toStrategyVersion = (dto: VersionDto): StrategyVersion => ({
   params: { ...dto.params },
   causalityMode: dto.causality_mode,
   notes: dto.notes ?? null,
+  riskConfig: dto.risk_config ? toRiskConfig(dto.risk_config) : null,
+  executionGuards: dto.execution_guards ? toExecutionGuards(dto.execution_guards) : null,
   createdAt: dto.created_at,
 })
 
@@ -205,14 +231,23 @@ export const strategiesApi = {
     params: Record<string, number>
     description?: string | null
     notes?: string | null
+    riskConfig?: RiskConfig | null
+    executionGuards?: ExecutionGuards | null
   }): Promise<{ strategy: UserStrategy; version: StrategyVersion }> {
-    const data = await useApiClient().post<{ strategy: StrategyDto; version: VersionDto }>(base, {
+    const body: Record<string, unknown> = {
       name: payload.name,
       template_key: payload.templateKey,
       params: payload.params,
       description: payload.description ?? null,
       notes: payload.notes ?? null,
-    })
+    }
+    if (payload.riskConfig !== undefined) {
+      body.risk_config = payload.riskConfig ? toRiskConfigDto(payload.riskConfig) : null
+    }
+    if (payload.executionGuards !== undefined) {
+      body.execution_guards = payload.executionGuards ? toExecutionGuardsDto(payload.executionGuards) : null
+    }
+    const data = await useApiClient().post<{ strategy: StrategyDto; version: VersionDto }>(base, body)
     return { strategy: toStrategy(data.strategy), version: toStrategyVersion(data.version) }
   },
 
@@ -225,10 +260,21 @@ export const strategiesApi = {
     strategyId: string,
     params: Record<string, number>,
     notes?: string | null,
+    options?: {
+      riskConfig?: RiskConfig | null
+      executionGuards?: ExecutionGuards | null
+    },
   ): Promise<StrategyVersion> {
+    const body: Record<string, unknown> = { params, notes: notes ?? null }
+    if (options?.riskConfig !== undefined) {
+      body.risk_config = options.riskConfig ? toRiskConfigDto(options.riskConfig) : null
+    }
+    if (options?.executionGuards !== undefined) {
+      body.execution_guards = options.executionGuards ? toExecutionGuardsDto(options.executionGuards) : null
+    }
     const data = await useApiClient().post<{ version: VersionDto }>(
       `${base}/${enc(strategyId)}/versions`,
-      { params, notes: notes ?? null },
+      body,
     )
     return toStrategyVersion(data.version)
   },

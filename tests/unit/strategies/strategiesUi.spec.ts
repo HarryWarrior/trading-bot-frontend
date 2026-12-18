@@ -145,11 +145,18 @@ describe('strategies UI safety and hexagonal rules', () => {
 
     const panel = component('BacktestRunPanel')
     expect(panel).toContain('<BacktestRiskConfigForm')
+    expect(panel).toContain('<BacktestHistoryPanel')
     expect(panel).toContain('<BacktestValidationSummary')
     expect(panel).toContain('<BacktestBenchmarkChart')
     expect(panel).toContain('<BacktestCostSensitivityPanel')
     expect(panel).toContain('<BacktestPeriodStabilityTable')
     expect(panel).toContain('<BacktestTradeInspectorDrawer')
+    expect(panel).toContain('<AppPagination')
+
+    const historyPanel = component('BacktestHistoryPanel')
+    expect(historyPanel).not.toContain('$fetch')
+    expect(historyPanel).not.toContain('useApiClient')
+    expect(historyPanel).not.toContain('Math.random')
   })
 
   it('MandateConfirmModal and DeploymentPanel enforce promotion gate, BookMismatch, and stale banners', () => {
