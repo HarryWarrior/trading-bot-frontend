@@ -34,6 +34,7 @@
           v-if="riskConfig.slMode === 'atr_multiple'"
           :model-value="riskConfig.slAtrMult ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.sl_atr_mult')"
           @update:model-value="updateRisk({ slAtrMult: toNullableNumber($event) })"
@@ -42,6 +43,7 @@
           v-else
           :model-value="riskConfig.slPips ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.sl_pips')"
           @update:model-value="updateRisk({ slPips: toNullableNumber($event) })"
@@ -69,6 +71,7 @@
           v-if="riskConfig.tpMode === 'rr_multiple'"
           :model-value="riskConfig.targetRr ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.target_rr')"
           @update:model-value="updateRisk({ targetRr: toNullableNumber($event) })"
@@ -77,6 +80,7 @@
           v-else-if="riskConfig.tpMode === 'atr_multiple'"
           :model-value="riskConfig.tpAtrMult ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.tp_atr_mult')"
           @update:model-value="updateRisk({ tpAtrMult: toNullableNumber($event) })"
@@ -85,6 +89,7 @@
           v-else
           :model-value="riskConfig.tpPips ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.tp_pips')"
           @update:model-value="updateRisk({ tpPips: toNullableNumber($event) })"
@@ -109,6 +114,7 @@
           v-if="riskConfig.sizingMode === 'fixed_lots'"
           :model-value="riskConfig.fixedLots ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.fixed_lots')"
           @update:model-value="updateRisk({ fixedLots: toNullableNumber($event) })"
@@ -117,6 +123,7 @@
           v-else-if="riskConfig.sizingMode === 'risk_pct_equity'"
           :model-value="riskConfig.riskPct ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.risk_pct')"
           @update:model-value="updateRisk({ riskPct: toNullableNumber($event) })"
@@ -125,6 +132,7 @@
           v-else
           :model-value="riskConfig.riskUsd ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.risk_usd')"
           @update:model-value="updateRisk({ riskUsd: toNullableNumber($event) })"
@@ -142,6 +150,7 @@
         <AppInput
           :model-value="riskConfig.beTriggerR ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="1.0"
           @update:model-value="updateRisk({ beTriggerR: toNullableNumber($event) })"
@@ -151,6 +160,7 @@
         <AppInput
           :model-value="riskConfig.beOffsetPips"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.be_offset_pips')"
           @update:model-value="updateRisk({ beOffsetPips: Math.max(0, Number($event) || 0) })"
@@ -179,6 +189,7 @@
           v-if="riskConfig.trailMode === 'atr'"
           :model-value="riskConfig.trailAtrMult ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.trail_atr_mult')"
           @update:model-value="updateRisk({ trailAtrMult: toNullableNumber($event) })"
@@ -187,6 +198,7 @@
           v-else
           :model-value="riskConfig.trailRMult ?? ''"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.trail_r_mult')"
           @update:model-value="updateRisk({ trailRMult: toNullableNumber($event) })"
@@ -199,6 +211,7 @@
       <AppInput
         :model-value="executionGuards.sessionStartUtc ?? ''"
         type="number"
+        step="1"
         size="sm"
         placeholder="0..23"
         :label="t('strategies.rigor.session_start_utc')"
@@ -207,6 +220,7 @@
       <AppInput
         :model-value="executionGuards.sessionEndUtc ?? ''"
         type="number"
+        step="1"
         size="sm"
         placeholder="0..23"
         :label="t('strategies.rigor.session_end_utc')"
@@ -215,6 +229,7 @@
       <AppInput
         :model-value="executionGuards.maxSpreadPips ?? ''"
         type="number"
+        step="any"
         size="sm"
         placeholder="2.5"
         :label="t('strategies.rigor.max_spread_pips')"
@@ -277,6 +292,7 @@
         <AppInput
           :model-value="validationConfig.oosRatio"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.oos_ratio')"
           @update:model-value="updateValidation({ oosRatio: clampNumber(Number($event) || 0.3, 0.1, 0.5) })"
@@ -287,6 +303,7 @@
         <AppInput
           :model-value="validationConfig.valRatio"
           type="number"
+          step="any"
           size="sm"
           :label="t('strategies.rigor.val_ratio')"
           @update:model-value="updateValidation({ valRatio: clampNumber(Number($event) || 0.15, 0.05, 0.4) })"
@@ -297,6 +314,7 @@
         <AppInput
           :model-value="validationConfig.walkForwardFolds"
           type="number"
+          step="1"
           size="sm"
           :label="t('strategies.rigor.walk_forward_folds')"
           @update:model-value="updateValidation({ walkForwardFolds: Math.round(clampNumber(Number($event) || 4, 2, 12)) })"
@@ -311,6 +329,7 @@
         <AppInput
           :model-value="validationConfig.embargoBars"
           type="number"
+          step="1"
           size="sm"
           @update:model-value="updateValidation({ embargoBars: Math.max(0, Math.round(Number($event) || 0)) })"
         />
@@ -333,6 +352,7 @@
       <AppInput
         :model-value="validationConfig.benchmarkConfig.randomTrials"
         type="number"
+        step="1"
         size="sm"
         :label="t('strategies.rigor.random_trials')"
         @update:model-value="updateValidation({
@@ -361,6 +381,7 @@
         <AppInput
           :model-value="symbolSpec?.pipSize ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="0.0001"
           :label="t('strategies.rigor.pip_size')"
@@ -369,6 +390,7 @@
         <AppInput
           :model-value="symbolSpec?.lotStep ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="0.01"
           :label="t('strategies.rigor.lot_step')"
@@ -377,6 +399,7 @@
         <AppInput
           :model-value="symbolSpec?.minLot ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="0.01"
           :label="t('strategies.rigor.min_lot')"
@@ -385,6 +408,7 @@
         <AppInput
           :model-value="symbolSpec?.swapLongPerLotNight ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="-4.5"
           :label="t('strategies.rigor.swap_long')"
@@ -393,6 +417,7 @@
         <AppInput
           :model-value="symbolSpec?.swapShortPerLotNight ?? ''"
           type="number"
+          step="any"
           size="sm"
           placeholder="1.2"
           :label="t('strategies.rigor.swap_short')"
@@ -401,6 +426,7 @@
         <AppInput
           :model-value="symbolSpec?.rolloverHourUtc ?? 21"
           type="number"
+          step="1"
           size="sm"
           :label="t('strategies.rigor.rollover_hour')"
           @update:model-value="updateSymbolSpec({ rolloverHourUtc: Math.round(clampNumber(Number($event) || 21, 0, 23)) })"

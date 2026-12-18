@@ -59,7 +59,7 @@
           <AppInput :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
           <AppInput :model-value="timeframe" label="Timeframe" @update:model-value="onTimeframeInput" />
           <div class="md:col-span-2">
-            <AppInput v-model="initialBalance" type="number" label="Initial Balance" />
+            <AppInput v-model="initialBalance" type="number" step="any" label="Initial Balance" />
           </div>
           <div class="md:col-span-2">
             <AppInput :model-value="startDate" type="date" :label="t('strategies.backtest.start_date')" @update:model-value="onStartDateInput" />
@@ -113,9 +113,14 @@
           class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 p-4 space-y-3"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-200">
-              {{ t('strategies.backtest.params_title') }}
-            </h3>
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-200">
+                {{ t('strategies.backtest.params_title') }}
+              </h3>
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                {{ t('strategies.backtest.params_subtitle') }}
+              </p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <AppBadge
                 v-if="savedVersionNumber !== null"
@@ -157,11 +162,15 @@
               size="sm"
               :min="spec.min"
               :max="spec.max"
-              :step="spec.type === 'int' ? 1 : 0.1"
-              :label="formatParamLabel(paramKey)"
-              :hint="`${spec.min} – ${spec.max}`"
+              :step="spec.type === 'int' ? 1 : 'any'"
+              :label="getParamLabel(paramKey)"
+              :hint="getParamHint(paramKey, spec)"
               @update:model-value="onParamInput(paramKey, $event, spec)"
-            />
+            >
+              <template #labelAction>
+                <AppHelpTooltip v-bind="getTooltipProps(paramKey)" @learn-more="openGlossary" />
+              </template>
+            </AppInput>
           </div>
         </div>
 
@@ -284,7 +293,13 @@
             <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey }}
             </h3>
-            <p class="text-xs text-zinc-500">Status: {{ selectedRun.status }}</p>
+            <p class="text-xs text-zinc-500">
+              Status: {{ selectedRun.status }}
+              <span class="mx-1.5">·</span>
+              <span data-testid="selected-run-executed-at" class="font-mono">
+                {{ t('strategies.backtest.executed_at') }}: {{ formatRunExecutionTime(selectedRun.completedAt ?? selectedRun.createdAt) }}
+              </span>
+            </p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -592,6 +607,7 @@ import {
   createDefaultRiskConfig,
   createDefaultValidationConfig,
   formatNullableMetric,
+  formatRunExecutionTime,
   toDateOnly,
   type BacktestDatePreset,
 } from '../composables/strategyView'
@@ -779,6 +795,19 @@ const formatParamLabel = (key: string): string =>
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ')
+
+const getParamLabel = (key: string): string => {
+  const i18nKey = `strategies.params.${key}.label`
+  const translated = t(i18nKey)
+  return translated !== i18nKey ? translated : formatParamLabel(key)
+}
+
+const getParamHint = (key: string, spec: StrategyParamSpec): string => {
+  const i18nKey = `strategies.params.${key}.hint`
+  const translated = t(i18nKey)
+  const range = `${spec.min} – ${spec.max}`
+  return translated !== i18nKey ? `${translated} (${range})` : range
+}
 
 const cleanNumericParams = (raw: Record<string, number | string>): Record<string, number> => {
   const out: Record<string, number> = {}

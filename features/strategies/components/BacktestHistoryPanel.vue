@@ -76,7 +76,13 @@
                 {{ r.symbol }} · {{ r.timeframe }} · {{ r.templateKey }}
               </span>
               <span class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                {{ formatRunDateRange(r) }}
+                {{ t('strategies.history.data_range') }}: {{ formatRunDateRange(r) }}
+              </span>
+              <span
+                :data-testid="`history-executed-at-${r.id}`"
+                class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400"
+              >
+                {{ t('strategies.history.executed_at') }}: {{ formatRunExecutionTime(r.completedAt ?? r.createdAt) }}
               </span>
               <AppBadge :variant="statusVariant(r.status)" size="xs">
                 {{ r.status }}
@@ -123,7 +129,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
-import { toDateOnly } from '../composables/strategyView'
+import { formatRunExecutionTime, toDateOnly } from '../composables/strategyView'
 import type { BacktestRunSummary } from '../types'
 
 const props = withDefaults(defineProps<{

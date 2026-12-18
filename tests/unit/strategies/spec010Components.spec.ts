@@ -7,10 +7,12 @@ import * as Lucide from 'lucide-vue-next'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { transformSync } from 'esbuild'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
+import { HELP_GLOSSARY, HELP_TOPICS } from '~/features/help'
 import {
   createDefaultExecutionGuards,
   createDefaultRiskConfig,
   createDefaultValidationConfig,
+  formatRunExecutionTime,
 } from '~/features/strategies/composables/strategyView'
 import type {
   BacktestRunDetail,
@@ -128,7 +130,7 @@ const AppButtonStub = {
 const AppInputStub = {
   props: ['modelValue', 'label', 'type', 'size', 'placeholder', 'disabled', 'hint', 'min', 'max', 'step'],
   emits: ['update:modelValue'],
-  template: '<label><span>{{ label }}</span><input :type="type || \'text\'" :value="modelValue" :placeholder="placeholder" :disabled="disabled" :min="min" :max="max" :step="step" @input="$emit(\'update:modelValue\', $event.target.value)" /></label>',
+  template: '<div><div class="label-row"><span>{{ label }}</span><slot name="labelAction" /></div><input :type="type || \'text\'" :value="modelValue" :placeholder="placeholder" :disabled="disabled" :min="min" :max="max" :step="step" @input="$emit(\'update:modelValue\', $event.target.value)" /><p v-if="hint">{{ hint }}</p></div>',
 }
 
 const AppPaginationStub = {
@@ -570,6 +572,8 @@ describe('Spec 010 components', () => {
     expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('24')
     expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('62.5%')
     expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('+640.50')
+    expect(wrapper.find('[data-testid="history-run-r1"]').text()).toContain('Data: 2026-01-01 → 2026-03-01')
+    expect(wrapper.find('[data-testid="history-executed-at-r1"]').text()).toContain('Executed: 2026-03-02 00:00 UTC')
 
     await wrapper.find('[data-testid="history-filter-favorites"]').trigger('click')
     expect(wrapper.find('[data-testid="history-run-r1"]').exists()).toBe(true)
@@ -696,7 +700,8 @@ describe('Spec 010 components', () => {
 
     await Vue.nextTick()
 
-    // Trade summary metrics + payoffRatio
+    // Trade summary metrics + payoffRatio & execution timestamp
+    expect(wrapper.find('[data-testid="selected-run-executed-at"]').text()).toContain('Executed: 2026-02-02 00:00 UTC')
     expect(wrapper.find('[data-testid="metric-total-trades"]').text()).toContain('30')
     expect(wrapper.find('[data-testid="metric-won-lost"]').text()).toContain('18 / 12')
     expect(wrapper.find('[data-testid="metric-win-rate"]').text()).toContain('60.0%')
@@ -747,5 +752,132 @@ describe('Spec 010 components', () => {
     })
     expect(wrapper.find('[data-testid="metric-payoff-ratio"]').text()).toContain('—')
     expect(wrapper.find('[data-testid="trades-loading-skeleton"]').exists()).toBe(true)
+  })
+
+  it('BacktestRunPanel renders float strategy params with step="any", localized labels/hints, and AppHelpTooltip per param', async () => {
+    const catalog: StrategyTemplate[] = [
+      {
+        key: 'london_ny_breakout_rr',
+        name: 'London/NY Breakout',
+        description: 'Session breakout',
+        defaultParams: {
+          box_start_utc: 0,
+          volume_lots: 0.1,
+          point: 0.00001,
+          sl_pips_cap: 25,
+          target_rr: 2.25,
+        },
+        paramSchema: {
+          box_start_utc: { type: 'int', min: 0, max: 23 },
+          volume_lots: { type: 'float', min: 0.01, max: 100 },
+          point: { type: 'float', min: 0.000001, max: 1 },
+          sl_pips_cap: { type: 'float', min: 5, max: 200 },
+          target_rr: { type: 'float', min: 0.5, max: 10 },
+        },
+        supportedTimeframes: ['M15'],
+        marketRegime: 'session_breakout',
+        recommendedRiskConfig: createDefaultRiskConfig(),
+      },
+    ]
+    const strategies = [
+      { id: 's1', name: 'Breakout Bot', templateKey: 'london_ny_breakout_rr', description: null, activeVersion: 1, createdAt: 'c', updatedAt: 'u' },
+    ]
+    const versions = [
+      {
+        id: 'v1',
+        strategyId: 's1',
+        versionNumber: 1,
+        templateKey: 'london_ny_breakout_rr',
+        params: { box_start_utc: 0, volume_lots: 0.1, point: 0.00001, sl_pips_cap: 25, target_rr: 2.25 },
+        causalityMode: 'closed_bar_t_to_t_plus_1',
+        notes: null,
+        createdAt: 'c',
+      },
+    ]
+
+    const wrapper = mount(BacktestRunPanel, {
+      props: {
+        strategies,
+        selectedStrategy: strategies[0],
+        selectedVersions: versions,
+        catalog,
+        runs: [],
+        selectedRun: null,
+        selectedRunTrades: [],
+        candleSymbols: [],
+        runningAction: false,
+      },
+      global: {
+        components: globalComponents,
+        stubs: { Teleport: true },
+      },
+    })
+
+    await Vue.nextTick()
+
+    expect(wrapper.find('[data-testid="strategy-params-section"]').text()).toContain(
+      strategiesMessages.en['strategies.backtest.params_subtitle'],
+    )
+
+    // Float parameters must use step="any" (never 0.1) while int params use step="1"
+    const pointWrapper = wrapper.find('[data-testid="param-input-point"]')
+    expect(pointWrapper.find('input').attributes('step')).toBe('any')
+    expect((pointWrapper.find('input').element as HTMLInputElement).value).toBe('0.00001')
+    expect(pointWrapper.text()).toContain('Instrument Point Size')
+    expect(pointWrapper.text()).toContain('0.00001 FX · 0.001 JPY · 0.01 Gold')
+
+    const volumeWrapper = wrapper.find('[data-testid="param-input-volume_lots"]')
+    expect(volumeWrapper.find('input').attributes('step')).toBe('any')
+    expect(volumeWrapper.text()).toContain('Base Order Lots')
+
+    const boxStartWrapper = wrapper.find('[data-testid="param-input-box_start_utc"]')
+    expect(boxStartWrapper.find('input').attributes('step')).toBe('1')
+    expect(boxStartWrapper.text()).toContain('Box Start (UTC Hour)')
+
+    // Every rendered parameter includes an AppHelpTooltip with its parameter topicId
+    const paramGrid = wrapper.find('[data-testid="strategy-params-grid"]')
+    const paramTooltips = paramGrid.findAllComponents(AppHelpTooltip)
+    expect(paramTooltips).toHaveLength(5)
+    expect(paramTooltips.map((tooltip: { props: (name: string) => unknown }) => tooltip.props('topicId'))).toEqual([
+      'box_start_utc',
+      'volume_lots',
+      'point',
+      'sl_pips_cap',
+      'target_rr',
+    ])
+  })
+
+  it('maintains strict EN/ES key parity in strategiesMessages and HELP_TOPICS and formats execution timestamps safely', () => {
+    const enKeys = Object.keys(strategiesMessages.en).sort()
+    const esKeys = Object.keys(strategiesMessages.es).sort()
+    expect(enKeys).toEqual(esKeys)
+
+    const paramKeys = [
+      'fast_period', 'slow_period', 'atr_period', 'sl_atr_mult', 'tp_atr_mult',
+      'volume_lots', 'point', 'rsi_period', 'oversold', 'overbought',
+      'box_start_utc', 'box_end_utc', 'trade_start_utc', 'trade_end_utc',
+      'sl_pips_cap', 'target_rr',
+    ]
+    for (const key of paramKeys) {
+      expect((strategiesMessages.en as Record<string, string>)[`strategies.params.${key}.label`]).toBeTruthy()
+      expect((strategiesMessages.es as Record<string, string>)[`strategies.params.${key}.label`]).toBeTruthy()
+      expect((strategiesMessages.en as Record<string, string>)[`strategies.params.${key}.hint`]).toBeTruthy()
+      expect((strategiesMessages.es as Record<string, string>)[`strategies.params.${key}.hint`]).toBeTruthy()
+      expect(HELP_GLOSSARY[key as keyof typeof HELP_GLOSSARY]).toBeDefined()
+    }
+
+    for (const topic of HELP_TOPICS) {
+      expect(topic.title.en.trim().length).toBeGreaterThan(2)
+      expect(topic.title.es.trim().length).toBeGreaterThan(2)
+      expect(topic.summary.en.trim().length).toBeGreaterThan(10)
+      expect(topic.summary.es.trim().length).toBeGreaterThan(10)
+      expect(topic.whyItMatters.en.trim().length).toBeGreaterThan(10)
+      expect(topic.whyItMatters.es.trim().length).toBeGreaterThan(10)
+    }
+
+    expect(formatRunExecutionTime('2026-03-02T14:35:12Z')).toBe('2026-03-02 14:35 UTC')
+    expect(formatRunExecutionTime('2026-03-02T14:35:12')).toBe('2026-03-02 14:35 UTC')
+    expect(formatRunExecutionTime(null)).toBe('—')
+    expect(formatRunExecutionTime('not-a-date')).toBe('—')
   })
 })

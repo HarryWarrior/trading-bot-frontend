@@ -117,6 +117,18 @@ export const toDateOnly = (iso: string | null | undefined): string => {
   return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : ''
 }
 
+export const formatRunExecutionTime = (iso: string | null | undefined): string => {
+  if (!iso) return '—'
+  const trimmed = iso.trim()
+  if (!trimmed) return '—'
+  const normalized = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(trimmed)
+    ? `${trimmed.replace(' ', 'T')}Z`
+    : trimmed
+  const parsed = new Date(normalized)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return `${parsed.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
+
 const subtractMonthsUtc = (date: Date, months: number): Date => {
   const targetYear = date.getUTCFullYear()
   const targetMonth = date.getUTCMonth() - months
