@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  buildPortableStrategyExportPayload,
+  parseImportedStrategyConfigJson,
   strategyBuilderApi,
   toBuilderCatalog,
   toConditionNode,
@@ -10,11 +12,12 @@ import {
   toOperand,
   toOperandDto,
   toPromotionReadiness,
+  toStrategyConfigExport,
   toStrategyDefinition,
   toStrategyDefinitionDto,
 } from '~/features/strategies/api/strategyBuilderApi'
 import { toStrategy, toStrategyVersion } from '~/features/strategies/api/strategiesApi'
-import type { ConditionNodeDto, StrategyDefinitionDto } from '~/features/strategies/api/dslMappers'
+import type { ConditionNodeDto, IndicatorSpecDto, StrategyDefinitionDto } from '~/features/strategies/api/dslMappers'
 
 const fetchMock = vi.fn()
 const ok = (data: unknown) => ({ success: true, data, message: 'ok', meta: { timestamp: 't', version: 'v1' } })
@@ -416,5 +419,147 @@ describe('strategyBuilderApi mappers and HTTP calls', () => {
     })
     expect(fetchMock.mock.calls[1][0]).toBe('/strategies/s-custom/versions')
     expect(v2.versionNumber).toBe(2)
+  })
+
+  it('round-trips v2 SMC indicators (SwingPivotStructure, FairValueGap, SessionVWAP, AtrPercentileRegime) and strategy export/import JSON', async () => {
+    const smcDtos: IndicatorSpecDto[] = [
+      { id: 'swing', type: 'SwingPivotStructure', params: { left_bars: 5, right_lag: 3 } },
+      { id: 'fvg', type: 'FairValueGap', params: { min_body_atr: 0.75, max_age_bars: 30, atr_period: 14 } },
+      { id: 'vwap', type: 'SessionVWAP', params: { session_start_utc: 0 } },
+      { id: 'vol_regime', type: 'AtrPercentileRegime', params: { atr_period: 14, rank_window: 100 } },
+    ]
+    const smcSpecs = smcDtos.map(toIndicatorSpec)
+    expect(smcSpecs).toEqual([
+      { id: 'swing', type: 'SwingPivotStructure', params: { leftBars: 5, rightLag: 3 } },
+      { id: 'fvg', type: 'FairValueGap', params: { minBodyAtr: 0.75, maxAgeBars: 30, atrPeriod: 14 } },
+      { id: 'vwap', type: 'SessionVWAP', params: { sessionStartUtc: 0 } },
+      { id: 'vol_regime', type: 'AtrPercentileRegime', params: { atrPeriod: 14, rankWindow: 100 } },
+    ])
+    expect(smcSpecs.map(toIndicatorSpecDto)).toEqual(smcDtos)
+
+    const exportDto = {
+      export_schema_version: 1,
+      exported_at: '2026-12-18T10:00:00Z',
+      strategy: {
+        id: 's-smc',
+        name: 'SMC FVG Strategy',
+        description: 'Causal FVG + Swing',
+        kind: 'custom_dsl',
+        template_key: null,
+        blueprint_key: 'smc_fvg_pullback',
+      },
+      version: {
+        id: 'v-3',
+        version_number: 3,
+        causality_mode: 'closed_bar',
+        notes: 'v3 export',
+        params: {},
+        definition: {
+          schema_version: 1,
+          base_timeframe: 'M15',
+          supported_symbols: ['EURUSD'],
+          indicators: smcDtos,
+          rules: {
+            long_entry: {
+              op: 'GT',
+              left: { kind: 'indicator', indicator_id: 'swing', output: 'bos_confirmed', offset: 0 },
+              right: { kind: 'constant', value: 0 },
+            },
+            short_entry: null,
+            long_exit: null,
+            short_exit: null,
+          },
+          conflict_policy: 'skip',
+        } satisfies StrategyDefinitionDto,
+        definition_sha256: 'sha256export',
+        warmup_bars: 114,
+        risk_config: {
+          sl_mode: 'atr_multiple',
+          sl_atr_mult: 1.5,
+          sl_pips: null,
+          tp_mode: 'rr_multiple',
+          target_rr: 2.5,
+          tp_atr_mult: null,
+          tp_pips: null,
+          sizing_mode: 'risk_pct_equity',
+          fixed_lots: null,
+          risk_pct: 1,
+          risk_usd: null,
+          be_trigger_r: 1,
+          be_offset_pips: 0,
+          trail_mode: 'none',
+          trail_atr_mult: null,
+          trail_r_mult: null,
+        },
+        execution_guards: {
+          session_start_utc: 7,
+          session_end_utc: 18,
+          max_spread_pips: 2,
+          max_spread_to_sl_ratio: 0.15,
+        },
+      },
+      rule_summary_en: 'Long when swing.bos_confirmed > 0',
+      rule_summary_es: 'Compra cuando swing.bos_confirmed > 0',
+    }
+
+    const mappedExport = toStrategyConfigExport(exportDto)
+    expect(mappedExport.exportSchemaVersion).toBe(1)
+    expect(mappedExport.strategy.blueprintKey).toBe('smc_fvg_pullback')
+    expect(mappedExport.version.warmupBars).toBe(114)
+    expect(mappedExport.version.definition?.indicators).toHaveLength(4)
+
+    fetchMock.mockResolvedValueOnce(ok(exportDto))
+    const fetchedExport = await strategyBuilderApi.exportStrategyVersion('s-smc', 'v-3')
+    expect(fetchMock.mock.calls[0][0]).toBe('/strategies/s-smc/versions/v-3/export')
+    expect(fetchedExport).toEqual(mappedExport)
+
+    // Portable unsaved payload produces canonical snake_case JSON
+    const portable = buildPortableStrategyExportPayload({
+      name: 'Unsaved SMC',
+      blueprintKey: null,
+      definition: mappedExport.version.definition,
+      riskConfig: mappedExport.version.riskConfig,
+      executionGuards: mappedExport.version.executionGuards,
+    })
+    expect(portable.export_schema_version).toBe(1)
+    expect(portable.strategy.id).toBe('draft')
+    expect(portable.version.definition?.indicators[0].params).toEqual({ left_bars: 5, right_lag: 3 })
+
+    // parseImportedStrategyConfigJson accepts full export bundle
+    const fromBundle = parseImportedStrategyConfigJson(JSON.stringify(exportDto))
+    expect(fromBundle.name).toBe('SMC FVG Strategy')
+    expect(fromBundle.blueprintKey).toBe('smc_fvg_pullback')
+    expect(fromBundle.definition.indicators[1].params).toEqual({ minBodyAtr: 0.75, maxAgeBars: 30, atrPeriod: 14 })
+    expect(fromBundle.riskConfig?.targetRr).toBe(2.5)
+    expect(fromBundle.executionGuards?.sessionStartUtc).toBe(7)
+
+    // parseImportedStrategyConfigJson accepts standalone research JSON { definition, risk_config, execution_guards }
+    const fromStandalone = parseImportedStrategyConfigJson(
+      JSON.stringify({
+        definition: exportDto.version.definition,
+        risk_config: exportDto.version.risk_config,
+      }),
+    )
+    expect(fromStandalone.definition.baseTimeframe).toBe('M15')
+    expect(fromStandalone.riskConfig?.slAtrMult).toBe(1.5)
+    expect(fromStandalone.executionGuards).toBeNull()
+
+    // parseImportedStrategyConfigJson accepts bare StrategyDefinition
+    const fromBare = parseImportedStrategyConfigJson(JSON.stringify(exportDto.version.definition))
+    expect(fromBare.definition.indicators).toHaveLength(4)
+    expect(fromBare.riskConfig).toBeNull()
+
+    // Throws descriptive errors on invalid JSON or missing definition
+    expect(() => parseImportedStrategyConfigJson('{bad json')).toThrow(/Invalid JSON/i)
+    expect(() => parseImportedStrategyConfigJson(JSON.stringify({ foo: 'bar' }))).toThrow(/definition/i)
+    expect(() =>
+      parseImportedStrategyConfigJson(
+        JSON.stringify({
+          base_timeframe: 'M15',
+          indicators: [{ id: 'x', type: 'UnknownIndicator', params: {} }],
+          rules: { long_entry: null, short_entry: null },
+        }),
+      ),
+    ).toThrow(/Unsupported indicator type/i)
   })
 })

@@ -12,12 +12,16 @@ import type {
   RiskConfig,
   StarterBlueprint,
   StrategyBuilderCatalog,
+  StrategyConfigExport,
   StrategyDefinition,
   StrategyDslValidation,
   StrategyVersion,
   UserStrategy,
 } from '../types'
 import {
+  buildPortableStrategyExportPayload,
+  parseImportedStrategyConfigJson,
+  serializeStrategyConfigExport,
   toConditionNode,
   toConditionNodeDto,
   toDslTimeframe,
@@ -26,8 +30,10 @@ import {
   toIndicatorType,
   toOperand,
   toOperandDto,
+  toStrategyConfigExport,
   toStrategyDefinition,
   toStrategyDefinitionDto,
+  type StrategyConfigExportDto,
   type StrategyDefinitionDto,
 } from './dslMappers'
 import {
@@ -44,12 +50,16 @@ import {
 } from './strategiesApi'
 
 export {
+  buildPortableStrategyExportPayload,
+  parseImportedStrategyConfigJson,
+  serializeStrategyConfigExport,
   toConditionNode,
   toConditionNodeDto,
   toIndicatorSpec,
   toIndicatorSpecDto,
   toOperand,
   toOperandDto,
+  toStrategyConfigExport,
   toStrategyDefinition,
   toStrategyDefinitionDto,
 }
@@ -348,5 +358,15 @@ export const strategyBuilderApi = {
       body,
     )
     return toPromotionReadiness(data)
+  },
+
+  async exportStrategyVersion(
+    strategyId: string,
+    versionId: string,
+  ): Promise<StrategyConfigExport> {
+    const data = await useApiClient().get<StrategyConfigExportDto>(
+      `${base}/${enc(strategyId)}/versions/${enc(versionId)}/export`,
+    )
+    return toStrategyConfigExport(data)
   },
 }

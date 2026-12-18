@@ -814,6 +814,122 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
       es: 'Comprueba close > bb_lower + 0.25 × atr_14 para reentrada con margen de volatilidad.',
     },
   },
+  {
+    id: 'swing_pivot_structure',
+    category: 'strategies',
+    title: {
+      en: 'Causal Swing Pivot Structure (BOS / CHoCH)',
+      es: 'Estructura Causal de Pivotes Swing (BOS / CHoCH)',
+    },
+    summary: {
+      en: 'Detects swing highs/lows strictly after right_lag closed bars confirm the pivot, emitting Break of Structure (BOS) and Change of Character (CHoCH) flags with zero repainting.',
+      es: 'Detecta máximos/mínimos de swing estrictamente tras right_lag barras cerradas de confirmación, emitiendo señales de ruptura (BOS) y cambio de carácter (CHoCH) sin repintado.',
+    },
+    whyItMatters: {
+      en: 'Naive ZigZag or fractal pivots peek into future bars; enforcing right_lag guarantees that BOS/CHoCH signals are 100% reproducible in live MT5 execution.',
+      es: 'Los ZigZag o fractales ingenuos leen barras futuras; exigir right_lag garantiza que las señales BOS/CHoCH sean 100% reproducibles en ejecución MT5 en vivo.',
+    },
+    formula: {
+      en: 'Pivot at bar (k − right_lag) confirmed on bar k · Warmup = left_bars + right_lag + 1',
+      es: 'Pivote en barra (k − right_lag) confirmado en barra k · Warmup = left_bars + right_lag + 1',
+    },
+    example: {
+      en: 'left_bars = 5, right_lag = 3 checks 5 prior bars and waits 3 closed bars before locking last_swing_high.',
+      es: 'left_bars = 5, right_lag = 3 evalúa 5 barras previas y espera 3 barras cerradas antes de fijar last_swing_high.',
+    },
+  },
+  {
+    id: 'fair_value_gap',
+    category: 'strategies',
+    title: {
+      en: 'Causal 3-Bar Fair Value Gap (FVG)',
+      es: 'Fair Value Gap Causal de 3 Barras (FVG)',
+    },
+    summary: {
+      en: 'Identifies completed 3-candle price imbalances where candle[k−1] body exceeds min_body_atr × ATR and leaves an unfilled wick gap between [k−2] and [k].',
+      es: 'Identifica desequilibrios completados de 3 velas donde el cuerpo de [k−1] supera min_body_atr × ATR y deja un hueco sin solapar entre [k−2] y [k].',
+    },
+    whyItMatters: {
+      en: 'Tracks active bullish/bearish liquidity zones (bull_top/bottom, bear_top/bottom) and expires them automatically after max_age_bars or full mitigation.',
+      es: 'Rastrea zonas activas de liquidez alcista/bajista (bull_top/bottom, bear_top/bottom) y las invalida automáticamente tras max_age_bars o mitigación completa.',
+    },
+    formula: {
+      en: 'Bullish FVG when low[k] > high[k−2] and body[k−1] ≥ min_body_atr × ATR(atr_period)',
+      es: 'FVG Alcista cuando low[k] > high[k−2] y cuerpo[k−1] ≥ min_body_atr × ATR(atr_period)',
+    },
+    example: {
+      en: 'With min_body_atr = 0.75 and max_age_bars = 30, check fvg.bull_active > 0 and close <= fvg.bull_top.',
+      es: 'Con min_body_atr = 0.75 y max_age_bars = 30, comprueba fvg.bull_active > 0 y close <= fvg.bull_top.',
+    },
+  },
+  {
+    id: 'session_vwap',
+    category: 'strategies',
+    title: {
+      en: 'Intraday Session VWAP & 1-Sigma Bands',
+      es: 'VWAP de Sesión Intradía y Bandas 1-Sigma',
+    },
+    summary: {
+      en: 'Resets volume-weighted average price and standard deviation bands at session_start_utc using only closed intraday bars (disallowed on D1).',
+      es: 'Reinicia el precio medio ponderado por volumen y sus bandas de desviación en session_start_utc usando solo barras intradía cerradas (no permitido en D1).',
+    },
+    whyItMatters: {
+      en: 'Anchors intraday institutional fair value and measures stretch via z_distance = (close − vwap) / std_dev without lookahead.',
+      es: 'Ancla el valor justo institucional intradía y mide la sobreextensión mediante z_distance = (close − vwap) / std_dev sin lookahead.',
+    },
+    formula: {
+      en: 'VWAP = Σ(TypicalPrice × Volume) / Σ(Volume) · upper_1sd / lower_1sd = VWAP ± 1σ',
+      es: 'VWAP = Σ(PrecioTípico × Volumen) / Σ(Volumen) · upper_1sd / lower_1sd = VWAP ± 1σ',
+    },
+    example: {
+      en: 'Mean reversion when vwap.z_distance < -1.5; trend continuation when close > vwap.vwap.',
+      es: 'Reversión a la media cuando vwap.z_distance < -1.5; continuación cuando close > vwap.vwap.',
+    },
+  },
+  {
+    id: 'atr_percentile_regime',
+    category: 'strategies',
+    title: {
+      en: 'ATR Volatility Percentile Regime',
+      es: 'Régimen Percentil de Volatilidad ATR',
+    },
+    summary: {
+      en: 'Ranks current ATR(atr_period) against the trailing rank_window closed bars (0..100 percentile) and outputs atr_ratio = current_ATR / rolling_median_ATR.',
+      es: 'Clasifica el ATR(atr_period) actual frente a las últimas rank_window barras cerradas (percentil 0..100) y calcula atr_ratio = ATR_actual / mediana_ATR.',
+    },
+    whyItMatters: {
+      en: 'Lets breakout strategies require volatility expansion (percentile > 60) or mean-reversion bots pause during extreme volatility spikes (percentile < 85).',
+      es: 'Permite a estrategias de ruptura exigir expansión de volatilidad (percentile > 60) o pausar sistemas de reversión ante picos extremos (percentile < 85).',
+    },
+    formula: {
+      en: 'Warmup = atr_period + rank_window · Outputs: percentile ∈ [0, 100], atr_ratio',
+      es: 'Warmup = atr_period + rank_window · Salidas: percentile ∈ [0, 100], atr_ratio',
+    },
+    example: {
+      en: 'atr_period = 14, rank_window = 100: trade breakouts only when vol_regime.percentile >= 55.',
+      es: 'atr_period = 14, rank_window = 100: opera rupturas solo cuando vol_regime.percentile >= 55.',
+    },
+  },
+  {
+    id: 'strategy_export_json',
+    category: 'strategies',
+    title: {
+      en: 'Portable Strategy JSON Export & Import',
+      es: 'Exportación e Importación JSON Portable',
+    },
+    summary: {
+      en: 'Exports any saved version or unsaved builder draft into a canonical export_schema_version = 1 JSON bundle containing the DSL AST, RiskConfig, ExecutionGuards, SHA-256, and rule summaries.',
+      es: 'Exporta cualquier versión guardada o borrador del constructor a un JSON canónico (export_schema_version = 1) con el AST DSL, RiskConfig, ExecutionGuards, SHA-256 y resúmenes.',
+    },
+    whyItMatters: {
+      en: 'Enables reproducible research workflows across trading-ai-lab, version backups, and sharing verified strategies without manual re-entry.',
+      es: 'Permite flujos reproducibles de investigación con trading-ai-lab, respaldos versionados y compartir estrategias verificadas sin reconfigurarlas a mano.',
+    },
+    example: {
+      en: 'Click Export JSON or Copy JSON in the builder, edit in Python research, and re-apply via Import JSON.',
+      es: 'Pulsa Exportar JSON o Copiar JSON en el constructor, ajusta en Python y vuelve a cargarlo con Importar JSON.',
+    },
+  },
 
   // --- MT5 Connection (4) ---
   {

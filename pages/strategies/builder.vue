@@ -40,10 +40,15 @@
       :is-dirty="isDirty"
       :promotion-readiness="promotionReadiness"
       :checking-promotion="checkingPromotion"
+      :exporting="exporting"
+      :copied="copiedJson"
       :active-sha256="lastValidation?.definitionSha256 ?? activeVersion?.definitionSha256 ?? null"
       @select-version="selectVersion"
       @check-promotion="checkPromotionReadiness()"
       @new-blank="onNewBlank"
+      @export-json="onExportJson"
+      @copy-json="onCopyJson"
+      @import-json="onImportJson"
     />
 
     <StrategyBlueprintGallery
@@ -207,13 +212,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { navigateTo, useRoute } from '#app'
 import { ArrowLeft } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import {
   DSL_TIMEFRAMES,
+  buildStrategyExportFilename,
+  downloadJsonFile,
+  serializeStrategyConfigExport,
   useStrategyBuilder,
 } from '~/features/strategies'
 import type {
@@ -247,6 +255,7 @@ const {
   loadingStrategy,
   validating,
   saving,
+  exporting,
   checkingPromotion,
   launchingBacktest,
   error,
@@ -270,7 +279,12 @@ const {
   saveVersion,
   checkPromotionReadiness,
   launchBacktest,
+  exportCurrentConfig,
+  importConfigFromJson,
 } = useStrategyBuilder({ autoValidate: true })
+
+const copiedJson = ref(false)
+let copyTimer: ReturnType<typeof setTimeout> | null = null
 
 const timeframeOptions = computed(() =>
   catalog.value?.timeframes?.length ? catalog.value.timeframes : [...DSL_TIMEFRAMES],
@@ -327,6 +341,36 @@ const onLaunchBacktest = async (params: BuilderQuickBacktestParams) => {
     await navigateTo({ path: '/strategies', query: { tab: 'backtest', runId: run.id } })
   }
 }
+
+const onExportJson = async () => {
+  const exp = await exportCurrentConfig()
+  if (exp) {
+    downloadJsonFile(buildStrategyExportFilename(exp), serializeStrategyConfigExport(exp))
+  }
+}
+
+const onCopyJson = async () => {
+  const exp = await exportCurrentConfig()
+  if (!exp || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return
+  await navigator.clipboard.writeText(serializeStrategyConfigExport(exp))
+  copiedJson.value = true
+  if (copyTimer !== null) clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => {
+    copiedJson.value = false
+    copyTimer = null
+  }, 2000)
+}
+
+const onImportJson = async (rawJson: string) => {
+  await importConfigFromJson(rawJson)
+}
+
+onBeforeUnmount(() => {
+  if (copyTimer !== null) {
+    clearTimeout(copyTimer)
+    copyTimer = null
+  }
+})
 
 onMounted(async () => {
   await loadCatalog()

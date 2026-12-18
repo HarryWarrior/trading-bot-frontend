@@ -14,6 +14,14 @@
 ### Added (Specs & Research)
 - Drafted frontend specs `005`–`013`, enriched `004`, locked recommended decisions in `009`–`012`, marked `002` & `003` as `done`, and updated `docs/features-catalog.md`.
 
+### Added (Spec 014 v2)
+- Causal Market Structure/SMC Indicators & Portable Strategy JSON Export/Import (`features/strategies/` & `features/help/`):
+  - Extended `INDICATOR_TYPES` (`types/builder.ts`), `composables/builderAst.ts`, `api/dslMappers.ts`, and `StrategyIndicatorList.vue` with 4 causal indicators (`SwingPivotStructure` [`swing`], `FairValueGap` [`fvg`], `SessionVWAP` [`vwap` + D1 guard], and `AtrPercentileRegime` [`vol_regime`]) and bidirectional `snake_case <-> camelCase` parameter mappers (`left_bars`, `right_lag`, `min_body_atr`, `max_age_bars`, `atr_period`, `session_start_utc`, `rank_window`).
+  - Added `StrategyConfigExport` (`exportSchemaVersion: 1`), `strategyBuilderApi.exportStrategyVersion`, `toStrategyConfigExport`, `buildPortableStrategyExportPayload`, `serializeStrategyConfigExport`, and `parseImportedStrategyConfigJson` (supporting full export bundles, standalone `{ definition, risk_config?, execution_guards? }` JSON, and bare `StrategyDefinition`).
+  - Added `exportCurrentConfig()` and `importConfigFromJson(rawJson)` to `useStrategyBuilderStore` / `useStrategyBuilder`, and `exportStrategyConfig(strategyId, versionId?)` to `useStrategiesStore` / `useStrategies`.
+  - Updated `StrategyVersionHistoryBar.vue` with **Export JSON**, **Copy JSON** (`Copied` feedback), and **Import JSON** (`AppModal` with `.json` file picker + paste textarea + **Apply JSON**), and `StrategyCatalogPanel.vue` with 1-click **Export JSON** on every saved strategy card wired cleanly through `pages/strategies/builder.vue` and `pages/strategies/index.vue`.
+  - Added 5 bilingual EN/ES glossary topics (`swing_pivot_structure`, `fair_value_gap`, `session_vwap`, `atr_percentile_regime`, `strategy_export_json`) in `features/help/`, EN/ES i18n keys in `features/strategies/composables/messages.ts`, and Vitest unit/component coverage.
+
 ### Added (Spec 014)
 - Custom Strategy Builder UI (`features/strategies/` & `/strategies/builder`):
   - Refactored `pages/strategies.vue` to `pages/strategies/index.vue` (adding `?tab=...&runId=...` query support and a `"Custom Strategy Builder"` header CTA) and added `pages/strategies/builder.vue` (`/strategies/builder`, supporting `?strategyId=...&versionId=...` and `?blueprint=...`), keeping `/strategies` active in `AppSidebar.vue`.

@@ -107,3 +107,28 @@ Give traders a clean, safe, no-code **Custom Strategy Builder** inside `/strateg
 2. Live Rule Preview (debounced `450ms` + explicit `"Validate"`) displays accurate EN/ES rule summaries, `warmupBars`, AST complexity budgets, and `<AppHelpTooltip>` (`011`) guidance for indicators, operators, and Spec `010` risk/spread guards.
 3. Users can explicitly save immutable versions (`v1`, `v2`, ... with `versionNumber`), launch a Spec `010` backtest via the 2-click quick-launch modal (pre-configured with `is_oos_split`, `PeriodStabilityReport`, `BenchmarkSuite`, and `CostSensitivity`), and view `promotion-readiness` checks before `003` Paper/Live deployment.
 4. Loading skeletons, `AppEmptyState`, `AppErrorBanner` (`requestId`), full EN/ES i18n keys, `vue-tsc` / `nuxi typecheck`, `npm run build`, and Vitest unit tests (DSL builder store, API mappers, validation error mapping, blueprint cloning) pass cleanly.
+
+---
+
+## 8. v2 Addendum — Causal Market Structure / SMC Indicators UI + Strategy JSON Export/Import
+
+### 8.1 Causal Market Structure & Volatility Regime Indicators (14-Indicator Allowlist)
+Extended `INDICATOR_TYPES` (`features/strategies/types/builder.ts`), `composables/builderAst.ts` (`DEFAULT_INDICATOR_OUTPUTS`, `INDICATOR_HELP_TOPICS`, `createDefaultIndicatorParams`, `createUniqueIndicatorId`), `api/dslMappers.ts`, and `StrategyIndicatorList.vue` with 4 causal SMC/volatility indicators:
+- **`SwingPivotStructure`** (prefix `swing`): `leftBars` (`3..20`, default `5`), `rightLag` (`2..10`, default `3`); outputs `last_swing_high`, `last_swing_low`, `trend_state`, `bos_confirmed`, `choch_confirmed`.
+- **`FairValueGap`** (prefix `fvg`): `minBodyAtr` (`0.2..3.0`, step `0.05`, default `0.75`), `maxAgeBars` (`5..100`, default `30`), `atrPeriod` (`5..50`, default `14`); outputs `bull_top`, `bull_mid`, `bull_bottom`, `bull_active`, `bear_top`, `bear_mid`, `bear_bottom`, `bear_active`.
+- **`SessionVWAP`** (prefix `vwap`): `sessionStartUtc` (`0..23`, default `0`); outputs `vwap`, `upper_1sd`, `lower_1sd`, `z_distance`; enforces inline guard when `baseTimeframe === 'D1'`.
+- **`AtrPercentileRegime`** (prefix `vol_regime`): `atrPeriod` (`5..50`, default `14`), `rankWindow` (`20..500`, default `100`); outputs `percentile`, `atr_ratio`.
+
+### 8.2 Portable Strategy JSON Export & Import
+- **API & Mappers (`api/strategyBuilderApi.ts`, `api/dslMappers.ts`):**
+  - `strategyBuilderApi.exportStrategyVersion(strategyId, versionId)` calls `GET /api/v1/strategies/{strategyId}/versions/{versionId}/export` and maps via `toStrategyConfigExport(dto)` into `StrategyConfigExport`.
+  - `buildPortableStrategyExportPayload(...)` and `serializeStrategyConfigExport(...)` emit canonical `snake_case` `export_schema_version: 1` JSON for both saved versions and unsaved/dirty drafts.
+  - `parseImportedStrategyConfigJson(rawJson)` accepts a full export bundle, a standalone research JSON (`{ definition, risk_config?, execution_guards? }`), or a bare `StrategyDefinition`, validating structure and returning camelCase `{ name?, description?, blueprintKey?, definition, riskConfig, executionGuards }` with descriptive errors.
+- **Stores & Composables (`stores/strategyBuilder.ts`, `stores/strategies.ts`, `useStrategyBuilder.ts`, `useStrategies.ts`):**
+  - `useStrategyBuilderStore.exportCurrentConfig()` calls the backend export endpoint when saved and `!isDirty`, or builds a portable payload from the current draft when unsaved/dirty (zero DOM calls in stores).
+  - `useStrategyBuilderStore.importConfigFromJson(rawJson)` populates draft metadata/AST/risk/guards, preserves `selectedStrategyId` when editing an existing strategy so users can save as `vN+1`, sets `isDirty = true`, and runs `validateDraft()`.
+  - `useStrategiesStore.exportStrategyConfig(strategyId, versionId?)` resolves `activeVersionId` (via `strategiesApi.getStrategy` if needed) and fetches the portable export bundle.
+- **UI & Contextual Help (`011`):**
+  - `StrategyVersionHistoryBar.vue`: **"Export JSON"** (`builder-export-json-btn`), **"Copy JSON"** (`builder-copy-json-btn` with `"Copied"` feedback), and **"Import JSON"** (`builder-import-json-btn` opening `AppModal` with `.json` file picker, paste textarea, and `"Apply JSON"` CTA `builder-import-apply-btn`).
+  - `StrategyCatalogPanel.vue`: 1-click **"Export JSON"** button (`export-strategy-${s.id}`) on every saved strategy card wired through `pages/strategies/index.vue`.
+  - Added 5 bilingual EN/ES glossary topics in `features/help/` (`swing_pivot_structure`, `fair_value_gap`, `session_vwap`, `atr_percentile_regime`, `strategy_export_json`).

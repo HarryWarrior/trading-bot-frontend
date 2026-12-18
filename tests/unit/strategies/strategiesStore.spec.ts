@@ -42,15 +42,23 @@ vi.mock('~/features/strategies/api/executionApi', () => ({
     listEvents: vi.fn(),
   },
 }))
+vi.mock('~/features/strategies/api/strategyBuilderApi', () => ({
+  strategyBuilderApi: {
+    checkVersionPromotionReadiness: vi.fn(),
+    exportStrategyVersion: vi.fn(),
+  },
+}))
 
 import { strategiesApi } from '~/features/strategies/api/strategiesApi'
 import { backtesterApi } from '~/features/strategies/api/backtesterApi'
 import { executionApi } from '~/features/strategies/api/executionApi'
+import { strategyBuilderApi } from '~/features/strategies/api/strategyBuilderApi'
 import { isPromotionEligible, useStrategiesStore } from '~/features/strategies/stores/strategies'
 
 const sApi = strategiesApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 const bApi = backtesterApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 const eApi = executionApi as unknown as Record<string, ReturnType<typeof vi.fn>>
+const sbApi = strategyBuilderApi as unknown as Record<string, ReturnType<typeof vi.fn>>
 
 const page = <T>(items: T[]) => ({
   items,
@@ -62,7 +70,7 @@ beforeEach(() => {
   createApp({}).use(pinia)
   pinia.use(resetUserStatePlugin)
   setActivePinia(pinia)
-  ;[sApi, bApi, eApi].forEach((group) => Object.values(group).forEach((fn) => fn.mockReset()))
+  ;[sApi, bApi, eApi, sbApi].forEach((group) => Object.values(group).forEach((fn) => fn.mockReset()))
 })
 
 afterEach(() => {
@@ -598,5 +606,38 @@ describe('useStrategiesStore', () => {
     expect(store.strategies[0].activeVersion).toBe(2)
     expect(store.selectedStrategy?.activeVersion).toBe(2)
     expect(store.selectedVersions[0].id).toBe('v2')
+  })
+
+  it('exports strategy config by resolving activeVersionId or fetching strategy detail', async () => {
+    const store = useStrategiesStore()
+    store.strategies = [
+      { id: 's-1', name: 'Trend', templateKey: 'ema_atr_trend', description: null, activeVersion: 1, activeVersionId: 'v-1', createdAt: 'c', updatedAt: 'u' },
+      { id: 's-2', name: 'DSL', kind: 'custom_dsl', templateKey: null, description: null, activeVersion: 2, activeVersionId: null, createdAt: 'c', updatedAt: 'u' },
+    ]
+    const mockExport = {
+      exportSchemaVersion: 1,
+      exportedAt: '2026-12-18T12:00:00Z',
+      strategy: { id: 's-1', name: 'Trend', description: null, kind: 'template', templateKey: 'ema_atr_trend', blueprintKey: null },
+      version: { id: 'v-1', versionNumber: 1, causalityMode: 'closed_bar', notes: null, params: {}, definition: null, definitionSha256: null, warmupBars: 20, riskConfig: null, executionGuards: null },
+      ruleSummaryEn: 'EN',
+      ruleSummaryEs: 'ES',
+    }
+    sbApi.exportStrategyVersion.mockResolvedValueOnce(mockExport)
+
+    const res1 = await store.exportStrategyConfig('s-1')
+    expect(sbApi.exportStrategyVersion).toHaveBeenCalledWith('s-1', 'v-1')
+    expect(res1).toEqual(mockExport)
+
+    // When activeVersionId is absent, falls back to getStrategy()
+    sApi.getStrategy.mockResolvedValueOnce({
+      strategy: { id: 's-2', name: 'DSL', kind: 'custom_dsl', templateKey: null, description: null, activeVersion: 2, activeVersionId: 'v-2b', createdAt: 'c', updatedAt: 'u' },
+      versions: [{ id: 'v-2b', strategyId: 's-2', versionNumber: 2, templateKey: null, params: {}, causalityMode: 'closed_bar', notes: null, createdAt: 'c' }],
+    })
+    sbApi.exportStrategyVersion.mockResolvedValueOnce({ ...mockExport, strategy: { ...mockExport.strategy, id: 's-2' } })
+
+    await store.exportStrategyConfig('s-2')
+    expect(sApi.getStrategy).toHaveBeenCalledWith('s-2')
+    expect(sbApi.exportStrategyVersion).toHaveBeenLastCalledWith('s-2', 'v-2b')
+    expect(store.exportingStrategyId).toBeNull()
   })
 })

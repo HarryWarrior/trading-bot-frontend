@@ -1,4 +1,4 @@
-import type { ExecutionGuards, MarketRegime, RiskConfig } from './index'
+import type { ExecutionGuards, MarketRegime, RiskConfig, StrategyKind } from './index'
 
 export const DSL_TIMEFRAMES = ['M5', 'M15', 'M30', 'H1', 'H4', 'D1'] as const
 export type DslTimeframe = (typeof DSL_TIMEFRAMES)[number]
@@ -14,6 +14,10 @@ export const INDICATOR_TYPES = [
   'MACD',
   'SessionRangeBox',
   'HigherTimeframeEMA',
+  'SwingPivotStructure',
+  'FairValueGap',
+  'SessionVWAP',
+  'AtrPercentileRegime',
 ] as const
 export type IndicatorType = (typeof INDICATOR_TYPES)[number]
 
@@ -220,4 +224,35 @@ export interface PromotionReadiness {
   liveReady: boolean
   checks: PromotionGateCheck[]
   blockingReasons: string[]
+}
+
+export interface StrategyConfigExportStrategy {
+  id: string
+  name: string
+  description: string | null
+  kind: StrategyKind
+  templateKey: string | null
+  blueprintKey: string | null
+}
+
+export interface StrategyConfigExportVersion {
+  id: string
+  versionNumber: number
+  causalityMode: string
+  notes: string | null
+  params: Record<string, unknown>
+  definition: StrategyDefinition | null
+  definitionSha256: string | null
+  warmupBars: number
+  riskConfig: RiskConfig | null
+  executionGuards: ExecutionGuards | null
+}
+
+export interface StrategyConfigExport {
+  exportSchemaVersion: number
+  exportedAt: string
+  strategy: StrategyConfigExportStrategy
+  version: StrategyConfigExportVersion
+  ruleSummaryEn: string
+  ruleSummaryEs: string
 }

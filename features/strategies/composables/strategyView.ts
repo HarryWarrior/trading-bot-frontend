@@ -2,6 +2,7 @@ import type {
   ExecutionGuards,
   MarketRegime,
   RiskConfig,
+  StrategyConfigExport,
   ValidationConfig,
 } from '../types'
 
@@ -181,4 +182,26 @@ export const computeBacktestDatePreset = (
     startDate: start.toISOString().slice(0, 10),
     endDate: end.toISOString().slice(0, 10),
   }
+}
+
+export const buildStrategyExportFilename = (exp: StrategyConfigExport): string => {
+  const slug = exp.strategy.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48) || 'strategy'
+  return `${slug}_v${exp.version.versionNumber || 1}.strategy.json`
+}
+
+export const downloadJsonFile = (filename: string, jsonContent: string): void => {
+  if (typeof document === 'undefined' || typeof Blob === 'undefined') return
+  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  document.body.removeChild(anchor)
+  URL.revokeObjectURL(url)
 }

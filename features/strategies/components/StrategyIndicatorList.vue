@@ -262,6 +262,98 @@
               @update:model-value="updateIntParam(idx, 'period', $event, 2, 200, 50)"
             />
           </template>
+
+          <template v-else-if="ind.type === 'SwingPivotStructure'">
+            <AppInput
+              :model-value="ind.params.leftBars ?? 5"
+              type="number"
+              size="sm"
+              :min="3"
+              :max="20"
+              step="1"
+              :label="t('strategies.builder.param_left_bars')"
+              @update:model-value="updateIntParam(idx, 'leftBars', $event, 3, 20, 5)"
+            />
+            <AppInput
+              :model-value="ind.params.rightLag ?? 3"
+              type="number"
+              size="sm"
+              :min="2"
+              :max="10"
+              step="1"
+              :label="t('strategies.builder.param_right_lag')"
+              @update:model-value="updateIntParam(idx, 'rightLag', $event, 2, 10, 3)"
+            />
+          </template>
+
+          <template v-else-if="ind.type === 'FairValueGap'">
+            <AppInput
+              :model-value="ind.params.minBodyAtr ?? 0.75"
+              type="number"
+              size="sm"
+              :min="0.2"
+              :max="3.0"
+              step="0.05"
+              :label="t('strategies.builder.param_min_body_atr')"
+              @update:model-value="updateFloatParam(idx, 'minBodyAtr', $event, 0.2, 3.0, 0.75)"
+            />
+            <AppInput
+              :model-value="ind.params.maxAgeBars ?? 30"
+              type="number"
+              size="sm"
+              :min="5"
+              :max="100"
+              step="1"
+              :label="t('strategies.builder.param_max_age_bars')"
+              @update:model-value="updateIntParam(idx, 'maxAgeBars', $event, 5, 100, 30)"
+            />
+            <AppInput
+              :model-value="ind.params.atrPeriod ?? 14"
+              type="number"
+              size="sm"
+              :min="5"
+              :max="50"
+              step="1"
+              :label="t('strategies.builder.param_atr_period')"
+              @update:model-value="updateIntParam(idx, 'atrPeriod', $event, 5, 50, 14)"
+            />
+          </template>
+
+          <template v-else-if="ind.type === 'SessionVWAP'">
+            <AppInput
+              :model-value="ind.params.sessionStartUtc ?? 0"
+              type="number"
+              size="sm"
+              :min="0"
+              :max="23"
+              step="1"
+              :label="t('strategies.builder.session_start')"
+              @update:model-value="updateIntParam(idx, 'sessionStartUtc', $event, 0, 23, 0)"
+            />
+          </template>
+
+          <template v-else-if="ind.type === 'AtrPercentileRegime'">
+            <AppInput
+              :model-value="ind.params.atrPeriod ?? 14"
+              type="number"
+              size="sm"
+              :min="5"
+              :max="50"
+              step="1"
+              :label="t('strategies.builder.param_atr_period')"
+              @update:model-value="updateIntParam(idx, 'atrPeriod', $event, 5, 50, 14)"
+            />
+            <AppInput
+              :model-value="ind.params.rankWindow ?? 100"
+              type="number"
+              size="sm"
+              :min="20"
+              :max="500"
+              step="1"
+              :label="t('strategies.builder.param_rank_window')"
+              @update:model-value="updateIntParam(idx, 'rankWindow', $event, 20, 500, 100)"
+            />
+          </template>
         </div>
 
         <!-- Inline local safety guards & backend path errors -->
@@ -412,6 +504,11 @@ const rowWarnings = (ind: IndicatorSpec): string[] => {
     }
     if (Number(ind.params.sessionStartUtc) === Number(ind.params.sessionEndUtc)) {
       list.push(t('strategies.builder.session_equal_error'))
+    }
+  }
+  if (ind.type === 'SessionVWAP') {
+    if (props.baseTimeframe === 'D1') {
+      list.push(t('strategies.builder.session_vwap_d1_error'))
     }
   }
   return list

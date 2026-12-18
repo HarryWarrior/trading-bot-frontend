@@ -31,5 +31,6 @@ export const useStrategies = () => {
     promoteLive: store.promoteLive,
     loadEvents: store.loadEvents,
     checkPromotionReadiness: store.checkPromotionReadiness,
+    exportStrategyConfig: store.exportStrategyConfig,
   }
 }

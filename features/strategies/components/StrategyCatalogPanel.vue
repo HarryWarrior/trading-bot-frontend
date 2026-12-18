@@ -101,6 +101,16 @@
                 {{ t('strategies.catalog.open_in_builder') }}
               </AppButton>
             </NuxtLink>
+            <AppButton
+              size="xs"
+              variant="secondary"
+              :data-testid="`export-strategy-${s.id}`"
+              :loading="exportingStrategyId === s.id"
+              @click.stop="$emit('export-strategy', s.id)"
+            >
+              <template #startIcon><Download class="w-3.5 h-3.5" /></template>
+              {{ t('strategies.catalog.export_json') }}
+            </AppButton>
             <AppBadge variant="primary" size="xs">
               {{ t('strategies.catalog.active_version') }} v{{ s.activeVersion }}
             </AppBadge>
@@ -113,21 +123,26 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { Download } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { StrategyTemplate, UserStrategy } from '../types'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   catalog: StrategyTemplate[]
   strategies: UserStrategy[]
   loadingWorkspace: boolean
   runningAction: boolean
-}>()
+  exportingStrategyId?: string | null
+}>(), {
+  exportingStrategyId: null,
+})
 
 const emit = defineEmits<{
   (e: 'create-strategy', payload: { name: string; templateKey: string; params: Record<string, number> }): void
   (e: 'select-strategy', strategyId: string): void
+  (e: 'export-strategy', strategyId: string): void
 }>()
 
 const { t } = useI18n()

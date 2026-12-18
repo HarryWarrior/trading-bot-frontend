@@ -50,6 +50,25 @@ export const DEFAULT_INDICATOR_OUTPUTS: Record<IndicatorType, string[]> = {
   MACD: ['line', 'signal', 'hist'],
   SessionRangeBox: ['high', 'low', 'midpoint', 'is_ready'],
   HigherTimeframeEMA: ['value'],
+  SwingPivotStructure: [
+    'last_swing_high',
+    'last_swing_low',
+    'trend_state',
+    'bos_confirmed',
+    'choch_confirmed',
+  ],
+  FairValueGap: [
+    'bull_top',
+    'bull_mid',
+    'bull_bottom',
+    'bull_active',
+    'bear_top',
+    'bear_mid',
+    'bear_bottom',
+    'bear_active',
+  ],
+  SessionVWAP: ['vwap', 'upper_1sd', 'lower_1sd', 'z_distance'],
+  AtrPercentileRegime: ['percentile', 'atr_ratio'],
 }
 
 export const INDICATOR_HELP_TOPICS: Record<IndicatorType, string> = {
@@ -63,6 +82,10 @@ export const INDICATOR_HELP_TOPICS: Record<IndicatorType, string> = {
   MACD: 'custom_dsl_builder',
   SessionRangeBox: 'session_range_box',
   HigherTimeframeEMA: 'higher_timeframe_ema',
+  SwingPivotStructure: 'swing_pivot_structure',
+  FairValueGap: 'fair_value_gap',
+  SessionVWAP: 'session_vwap',
+  AtrPercentileRegime: 'atr_percentile_regime',
 }
 
 export const createDefaultIndicatorParams = (
@@ -88,6 +111,14 @@ export const createDefaultIndicatorParams = (
       return { sessionStartUtc: 0, sessionEndUtc: 7 }
     case 'HigherTimeframeEMA':
       return { htf: nextValidHigherTimeframe(baseTimeframe), period: 50, source: 'close' }
+    case 'SwingPivotStructure':
+      return { leftBars: 5, rightLag: 3 }
+    case 'FairValueGap':
+      return { minBodyAtr: 0.75, maxAgeBars: 30, atrPeriod: 14 }
+    case 'SessionVWAP':
+      return { sessionStartUtc: 0 }
+    case 'AtrPercentileRegime':
+      return { atrPeriod: 14, rankWindow: 100 }
   }
 }
 
@@ -106,6 +137,10 @@ export const createUniqueIndicatorId = (
     MACD: 'macd',
     SessionRangeBox: 'session_box',
     HigherTimeframeEMA: 'htf_ema',
+    SwingPivotStructure: 'swing',
+    FairValueGap: 'fvg',
+    SessionVWAP: 'vwap',
+    AtrPercentileRegime: 'vol_regime',
   }
   const base = prefixMap[type] ?? 'ind'
   const used = new Set(existing.map((i) => i.id))

@@ -48,6 +48,11 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
   'promotion_readiness',
   'price_relation',
   'atr_adjustment',
+  'swing_pivot_structure',
+  'fair_value_gap',
+  'session_vwap',
+  'atr_percentile_regime',
+  'strategy_export_json',
   // mt5 (4)
   'ingest_token',
   'allow_webrequest',

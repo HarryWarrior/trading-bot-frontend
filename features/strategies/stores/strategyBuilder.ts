@@ -3,7 +3,12 @@ import { ref } from 'vue'
 import { ApiError } from '~/composables/useApiClient'
 import { backtesterApi } from '../api/backtesterApi'
 import { strategiesApi } from '../api/strategiesApi'
-import { strategyBuilderApi } from '../api/strategyBuilderApi'
+import {
+  buildPortableStrategyExportPayload,
+  parseImportedStrategyConfigJson,
+  strategyBuilderApi,
+  toStrategyConfigExport,
+} from '../api/strategyBuilderApi'
 import {
   cloneStrategyDefinition,
   createDefaultStrategyDefinition,
@@ -20,6 +25,7 @@ import type {
   RiskConfig,
   StoreErrorInfo,
   StrategyBuilderCatalog,
+  StrategyConfigExport,
   StrategyDefinition,
   StrategyDslValidation,
   StrategyVersion,
@@ -65,6 +71,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
   const loadingStrategy = ref(false)
   const validating = ref(false)
   const saving = ref(false)
+  const exporting = ref(false)
   const checkingPromotion = ref(false)
   const launchingBacktest = ref(false)
   const error = ref<StoreErrorInfo | null>(null)
@@ -366,6 +373,88 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     }
   }
 
+  const exportCurrentConfig = async (): Promise<StrategyConfigExport | null> => {
+    clearError()
+    if (selectedStrategyId.value && selectedVersionId.value && !isDirty.value) {
+      const epoch = requestEpoch
+      exporting.value = true
+      try {
+        const res = await strategyBuilderApi.exportStrategyVersion(
+          selectedStrategyId.value,
+          selectedVersionId.value,
+        )
+        if (epoch !== requestEpoch) return null
+        return res
+      } catch (err) {
+        if (epoch === requestEpoch) error.value = toStoreError(err)
+        return null
+      } finally {
+        if (epoch === requestEpoch) exporting.value = false
+      }
+    }
+
+    const activeVer = versions.value.find((v) => v.id === selectedVersionId.value)
+    const nextVersionNumber =
+      versions.value.length > 0
+        ? Math.max(...versions.value.map((v) => v.versionNumber)) + (isDirty.value ? 1 : 0)
+        : 1
+
+    const payload = buildPortableStrategyExportPayload({
+      strategyId: selectedStrategyId.value ?? 'draft',
+      name: draftName.value.trim() || 'Custom Strategy',
+      description: draftDescription.value.trim() || null,
+      kind: 'custom_dsl',
+      templateKey: null,
+      blueprintKey: draftBlueprintKey.value,
+      versionId: isDirty.value ? 'draft' : (selectedVersionId.value ?? 'draft'),
+      versionNumber: isDirty.value ? nextVersionNumber : (activeVer?.versionNumber ?? 1),
+      causalityMode: activeVer?.causalityMode ?? 'closed_bar',
+      notes: activeVer?.notes ?? null,
+      params: {},
+      definition: draftDefinition.value,
+      definitionSha256: lastValidation.value?.definitionSha256 ?? null,
+      warmupBars: lastValidation.value?.warmupBars ?? 0,
+      riskConfig: draftRiskConfig.value,
+      executionGuards: draftExecutionGuards.value,
+      ruleSummaryEn: lastValidation.value?.ruleSummaryEn ?? '',
+      ruleSummaryEs: lastValidation.value?.ruleSummaryEs ?? '',
+    })
+    return toStrategyConfigExport(payload)
+  }
+
+  const importConfigFromJson = async (rawJson: string): Promise<boolean> => {
+    clearError()
+    try {
+      const imported = parseImportedStrategyConfigJson(rawJson)
+      if (imported.name !== undefined) {
+        draftName.value = imported.name
+      }
+      if (imported.description !== undefined) {
+        draftDescription.value = imported.description ?? ''
+      }
+      if (imported.blueprintKey !== undefined) {
+        draftBlueprintKey.value = imported.blueprintKey ?? null
+      }
+      draftDefinition.value = cloneStrategyDefinition(imported.definition)
+      draftRiskConfig.value = createDefaultRiskConfig(imported.riskConfig)
+      draftExecutionGuards.value = imported.executionGuards
+        ? { ...imported.executionGuards }
+        : createDefaultExecutionGuards()
+      isDirty.value = true
+      promotionReadiness.value = null
+      await validateDraft()
+      return true
+    } catch (err) {
+      error.value = {
+        code: 'INVALID_IMPORT_JSON',
+        message: err instanceof Error ? err.message : 'Invalid strategy JSON',
+        status: null,
+        requestId: null,
+      }
+      return false
+    }
+  }
+
   const reset = () => {
     requestEpoch += 1
     validateEpoch += 1
@@ -386,6 +475,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     loadingStrategy.value = false
     validating.value = false
     saving.value = false
+    exporting.value = false
     checkingPromotion.value = false
     launchingBacktest.value = false
     error.value = null
@@ -409,6 +499,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     loadingStrategy,
     validating,
     saving,
+    exporting,
     checkingPromotion,
     launchingBacktest,
     error,
@@ -427,6 +518,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     saveVersion,
     checkPromotionReadiness,
     launchBacktest,
+    exportCurrentConfig,
+    importConfigFromJson,
     reset,
   }
 })

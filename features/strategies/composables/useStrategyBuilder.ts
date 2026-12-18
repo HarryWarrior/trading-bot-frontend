@@ -88,6 +88,8 @@ export const useStrategyBuilder = (options: { autoValidate?: boolean } = {}) => 
     saveVersion: store.saveVersion,
     checkPromotionReadiness: store.checkPromotionReadiness,
     launchBacktest: store.launchBacktest,
+    exportCurrentConfig: store.exportCurrentConfig,
+    importConfigFromJson: store.importConfigFromJson,
     reset: store.reset,
   }
 }

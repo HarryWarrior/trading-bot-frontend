@@ -41,6 +41,45 @@
         {{ t('strategies.builder.new_blank') }}
       </AppButton>
 
+      <div class="inline-flex items-center gap-1.5">
+        <AppButton
+          size="xs"
+          variant="secondary"
+          data-testid="builder-export-json-btn"
+          :loading="exporting"
+          @click="$emit('export-json')"
+        >
+          <template #startIcon><Download class="w-3.5 h-3.5" /></template>
+          {{ t('strategies.builder.export_json') }}
+        </AppButton>
+
+        <AppButton
+          size="xs"
+          variant="secondary"
+          data-testid="builder-copy-json-btn"
+          :disabled="exporting"
+          @click="$emit('copy-json')"
+        >
+          <template #startIcon>
+            <Check v-if="copied" class="w-3.5 h-3.5 text-emerald-500" />
+            <Copy v-else class="w-3.5 h-3.5" />
+          </template>
+          {{ copied ? t('strategies.builder.copied_json') : t('strategies.builder.copy_json') }}
+        </AppButton>
+
+        <AppButton
+          size="xs"
+          variant="secondary"
+          data-testid="builder-import-json-btn"
+          @click="openImportModal"
+        >
+          <template #startIcon><Upload class="w-3.5 h-3.5" /></template>
+          {{ t('strategies.builder.import_json') }}
+        </AppButton>
+
+        <AppHelpTooltip v-bind="getTooltipProps('strategy_export_json')" @learn-more="openGlossary" />
+      </div>
+
       <div class="inline-flex items-center gap-1">
         <AppButton
           size="xs"
@@ -130,12 +169,64 @@
         </AppButton>
       </template>
     </AppModal>
+
+    <!-- Import Strategy JSON Modal -->
+    <AppModal
+      :is-open="importModalOpen"
+      :title="t('strategies.builder.import_modal_title')"
+      :description="t('strategies.builder.import_modal_desc')"
+      max-width="lg"
+      @close="importModalOpen = false"
+    >
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            {{ t('strategies.builder.import_file_label') }}
+          </label>
+          <input
+            type="file"
+            accept=".json,application/json"
+            data-testid="builder-import-file-input"
+            class="block w-full text-xs text-zinc-600 dark:text-zinc-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-zinc-200 dark:file:border-zinc-700 file:text-xs file:font-medium file:bg-zinc-50 dark:file:bg-zinc-900 file:text-zinc-700 dark:file:text-zinc-200 hover:file:bg-zinc-100"
+            @change="onImportFileChange"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            {{ t('strategies.builder.import_paste_label') }}
+          </label>
+          <textarea
+            v-model="importJsonText"
+            rows="10"
+            data-testid="builder-import-textarea"
+            :placeholder="t('strategies.builder.import_paste_placeholder')"
+            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 text-xs font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          />
+        </div>
+      </div>
+
+      <template #footer>
+        <AppButton size="sm" variant="subtle" @click="importModalOpen = false">
+          {{ t('actions.cancel') }}
+        </AppButton>
+        <AppButton
+          size="sm"
+          variant="primary"
+          data-testid="builder-import-apply-btn"
+          :disabled="!importJsonText.trim()"
+          @click="applyImportedJson"
+        >
+          {{ t('strategies.builder.import_apply_btn') }}
+        </AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { FilePlus2, ShieldCheck } from 'lucide-vue-next'
+import { Check, Copy, Download, FilePlus2, ShieldCheck, Upload } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { PromotionReadiness, StrategyVersion } from '../types'
@@ -149,19 +240,28 @@ const props = withDefaults(defineProps<{
   promotionReadiness: PromotionReadiness | null
   checkingPromotion: boolean
   activeSha256?: string | null
+  exporting?: boolean
+  copied?: boolean
 }>(), {
   activeSha256: null,
+  exporting: false,
+  copied: false,
 })
 
 const emit = defineEmits<{
   (e: 'select-version', versionId: string): void
   (e: 'check-promotion'): void
   (e: 'new-blank'): void
+  (e: 'export-json'): void
+  (e: 'copy-json'): void
+  (e: 'import-json', rawJson: string): void
 }>()
 
 const { t } = useI18n()
 const { getTooltipProps, openGlossary } = useContextualHelp()
 const modalOpen = ref(false)
+const importModalOpen = ref(false)
+const importJsonText = ref('')
 
 const shortSha = computed(() => {
   const activeVer = props.versions.find((v) => v.id === props.selectedVersionId)
@@ -174,5 +274,23 @@ const openPromotionModal = () => {
   if (props.strategyId && props.selectedVersionId && !props.promotionReadiness) {
     emit('check-promotion')
   }
+}
+
+const openImportModal = () => {
+  importJsonText.value = ''
+  importModalOpen.value = true
+}
+
+const onImportFileChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement | null
+  const file = input?.files?.[0]
+  if (!file) return
+  importJsonText.value = await file.text()
+}
+
+const applyImportedJson = () => {
+  if (!importJsonText.value.trim()) return
+  emit('import-json', importJsonText.value)
+  importModalOpen.value = false
 }
 </script>

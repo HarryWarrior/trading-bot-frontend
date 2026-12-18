@@ -64,8 +64,10 @@
       :strategies="strategies"
       :loading-workspace="loadingWorkspace"
       :running-action="runningAction"
+      :exporting-strategy-id="exportingStrategyId"
       @create-strategy="onCreateStrategy"
       @select-strategy="selectStrategy"
+      @export-strategy="onExportStrategy"
     />
 
     <BacktestRunPanel
@@ -132,6 +134,9 @@ import { useRoute } from '#app'
 import { SlidersHorizontal } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import {
+  buildStrategyExportFilename,
+  downloadJsonFile,
+  serializeStrategyConfigExport,
   strategyErrorKey,
   useQuoteStream,
   useStrategies,
@@ -169,6 +174,7 @@ const {
   capabilities,
   promotionReadinessByVersion,
   checkingPromotionVersionId,
+  exportingStrategyId,
   loadingWorkspace,
   runningAction,
   syncingCandles,
@@ -199,6 +205,7 @@ const {
   promoteLive,
   loadEvents,
   checkPromotionReadiness,
+  exportStrategyConfig,
 } = useStrategies()
 
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
@@ -288,5 +295,12 @@ const onPromoteLive = async (payload: { id: string; mandate: PromoteLiveInput })
 
 const onCheckPromotionReadiness = async (payload: { strategyId: string; versionId: string }) => {
   await checkPromotionReadiness(payload.strategyId, payload.versionId)
+}
+
+const onExportStrategy = async (strategyId: string) => {
+  const exp = await exportStrategyConfig(strategyId)
+  if (exp) {
+    downloadJsonFile(buildStrategyExportFilename(exp), serializeStrategyConfigExport(exp))
+  }
 }
 </script>

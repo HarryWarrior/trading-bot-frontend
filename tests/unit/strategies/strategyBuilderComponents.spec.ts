@@ -434,4 +434,93 @@ describe('Spec 014 Strategy Builder components', () => {
     expect((startPaperBtn.element as HTMLButtonElement).disabled).toBe(true)
     expect(depWrapper.text()).toContain('Run IS/OOS backtest first')
   })
+
+  it('StrategyIndicatorList renders v2 SMC indicators (SwingPivotStructure, FairValueGap, SessionVWAP, AtrPercentileRegime) and enforces SessionVWAP D1 guard', () => {
+    const wrapper = mount(StrategyIndicatorList, {
+      props: {
+        baseTimeframe: 'D1',
+        indicators: [
+          { id: 'swing', type: 'SwingPivotStructure', params: { leftBars: 5, rightLag: 3 } },
+          { id: 'fvg', type: 'FairValueGap', params: { minBodyAtr: 0.75, maxAgeBars: 30, atrPeriod: 14 } },
+          { id: 'vwap', type: 'SessionVWAP', params: { sessionStartUtc: 0 } },
+          { id: 'vol_regime', type: 'AtrPercentileRegime', params: { atrPeriod: 14, rankWindow: 100 } },
+        ],
+      },
+      global: { components: globalComponents },
+    })
+
+    expect(wrapper.text()).toContain('SwingPivotStructure')
+    expect(wrapper.text()).toContain('FairValueGap')
+    expect(wrapper.text()).toContain('SessionVWAP')
+    expect(wrapper.text()).toContain('AtrPercentileRegime')
+    expect(wrapper.text()).toContain('Left Bars (3..20)')
+    expect(wrapper.text()).toContain('Min Body ATR (0.2..3.0)')
+    expect(wrapper.text()).toContain('Rank Window (20..500)')
+    expect(wrapper.text()).toContain('SessionVWAP is not allowed on D1 base timeframe')
+
+    const tooltips = wrapper.findAllComponents(AppHelpTooltip)
+    const topicIds = tooltips.map((c) => c.props('topicId'))
+    expect(topicIds).toContain('swing_pivot_structure')
+    expect(topicIds).toContain('fair_value_gap')
+    expect(topicIds).toContain('session_vwap')
+    expect(topicIds).toContain('atr_percentile_regime')
+  })
+
+  it('StrategyVersionHistoryBar handles Export JSON, Copy JSON feedback, Import JSON modal, and StrategyCatalogPanel emits export-strategy', async () => {
+    const barWrapper = mount(StrategyVersionHistoryBar, {
+      props: {
+        strategyId: 's1',
+        strategyName: 'SMC Bot',
+        selectedVersionId: 'v1',
+        versions: [],
+        isDirty: false,
+        promotionReadiness: null,
+        checkingPromotion: false,
+        copied: false,
+      },
+      global: { components: globalComponents },
+    })
+
+    await barWrapper.find('[data-testid="builder-export-json-btn"]').trigger('click')
+    expect(barWrapper.emitted('export-json')).toHaveLength(1)
+
+    await barWrapper.find('[data-testid="builder-copy-json-btn"]').trigger('click')
+    expect(barWrapper.emitted('copy-json')).toHaveLength(1)
+
+    await barWrapper.setProps({ copied: true })
+    expect(barWrapper.find('[data-testid="builder-copy-json-btn"]').text()).toContain('Copied')
+
+    await barWrapper.find('[data-testid="builder-import-json-btn"]').trigger('click')
+    expect(barWrapper.find('[data-testid="builder-import-file-input"]').exists()).toBe(true)
+    const textarea = barWrapper.find('[data-testid="builder-import-textarea"]')
+    await textarea.setValue('{"definition":{"base_timeframe":"M15","indicators":[],"rules":{"long_entry":null,"short_entry":null}}}')
+    await barWrapper.find('[data-testid="builder-import-apply-btn"]').trigger('click')
+    expect(barWrapper.emitted('import-json')?.[0]?.[0]).toContain('"base_timeframe":"M15"')
+
+    const catWrapper = mount(StrategyCatalogPanel, {
+      props: {
+        catalog: [],
+        strategies: [
+          {
+            id: 's-42',
+            name: 'Exportable Bot',
+            kind: 'custom_dsl',
+            templateKey: null,
+            blueprintKey: 'smc_fvg_pullback',
+            description: null,
+            activeVersion: 1,
+            activeVersionId: 'v-42',
+            createdAt: 'c',
+            updatedAt: 'u',
+          },
+        ],
+        loadingWorkspace: false,
+        runningAction: false,
+      },
+      global: { components: globalComponents },
+    })
+
+    await catWrapper.find('[data-testid="export-strategy-s-42"]').trigger('click')
+    expect(catWrapper.emitted('export-strategy')?.[0]).toEqual(['s-42'])
+  })
 })

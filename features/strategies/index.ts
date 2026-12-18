@@ -1,5 +1,16 @@
 export { strategiesApi } from './api/strategiesApi'
-export { strategyBuilderApi } from './api/strategyBuilderApi'
+export {
+  strategyBuilderApi,
+  toStrategyConfigExport,
+  buildPortableStrategyExportPayload,
+  serializeStrategyConfigExport,
+  parseImportedStrategyConfigJson,
+} from './api/strategyBuilderApi'
+export type {
+  PortableStrategyExportInput,
+  ImportedStrategyConfig,
+  StrategyConfigExportDto,
+} from './api/dslMappers'
 export { backtesterApi } from './api/backtesterApi'
 export { executionApi } from './api/executionApi'
 export { useStrategiesStore, isPromotionEligible, DEFAULT_TRADES_PAGE_SIZE } from './stores/strategies'
@@ -40,6 +51,8 @@ export {
   BACKTEST_DATE_PRESETS,
   computeBacktestDatePreset,
   toDateOnly,
+  buildStrategyExportFilename,
+  downloadJsonFile,
 } from './composables/strategyView'
 export type { BacktestDatePreset } from './composables/strategyView'
 export { DSL_TIMEFRAMES, INDICATOR_TYPES } from './types'

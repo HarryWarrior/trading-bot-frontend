@@ -4,15 +4,22 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ApiError } from '~/composables/useApiClient'
 import { resetUserStatePlugin, resetUserStores } from '~/composables/resetUserState'
 
-vi.mock('~/features/strategies/api/strategyBuilderApi', () => ({
-  strategyBuilderApi: {
-    getBuilderCatalog: vi.fn(),
-    validateStrategyDsl: vi.fn(),
-    createCustomStrategy: vi.fn(),
-    createCustomStrategyVersion: vi.fn(),
-    checkVersionPromotionReadiness: vi.fn(),
-  },
-}))
+vi.mock('~/features/strategies/api/strategyBuilderApi', async () => {
+  const mappers = await vi.importActual<typeof import('~/features/strategies/api/dslMappers')>(
+    '~/features/strategies/api/dslMappers',
+  )
+  return {
+    ...mappers,
+    strategyBuilderApi: {
+      getBuilderCatalog: vi.fn(),
+      validateStrategyDsl: vi.fn(),
+      createCustomStrategy: vi.fn(),
+      createCustomStrategyVersion: vi.fn(),
+      checkVersionPromotionReadiness: vi.fn(),
+      exportStrategyVersion: vi.fn(),
+    },
+  }
+})
 
 vi.mock('~/features/strategies/api/strategiesApi', () => ({
   strategiesApi: {
@@ -311,5 +318,147 @@ describe('builderAst helpers & useStrategyBuilderStore', () => {
     expect(store.promotionReadiness).toBeNull()
     expect(store.error).toBeNull()
     expect(store.isDirty).toBe(false)
+    expect(store.exporting).toBe(false)
+  })
+
+  it('exports saved version via API, builds portable export for dirty/unsaved drafts, and imports JSON into dirty draft', async () => {
+    sbApi.validateStrategyDsl.mockResolvedValue({
+      valid: true,
+      warmupBars: 25,
+      definitionSha256: 'sha-imported',
+      nodeCount: 2,
+      astDepth: 1,
+      warnings: [],
+      errors: [],
+      ruleSummaryEn: 'Long when swing.bos_confirmed > 0',
+      ruleSummaryEs: 'Compra cuando swing.bos_confirmed > 0',
+    })
+    sbApi.createCustomStrategy.mockResolvedValue({
+      strategy: {
+        id: 's-exp',
+        name: 'Saved Strategy',
+        kind: 'custom_dsl',
+        templateKey: null,
+        blueprintKey: null,
+        description: null,
+        activeVersion: 1,
+        activeVersionId: 'v-exp',
+        createdAt: 'c',
+        updatedAt: 'u',
+      },
+      version: {
+        id: 'v-exp',
+        strategyId: 's-exp',
+        versionNumber: 1,
+        templateKey: null,
+        params: {},
+        causalityMode: 'closed_bar',
+        notes: null,
+        definition: sampleDef,
+        definitionSha256: 'sha-1',
+        warmupBars: 40,
+        lastRigorRunId: null,
+        riskConfig: createDefaultRiskConfig(),
+        executionGuards: createDefaultExecutionGuards(),
+        createdAt: 'c',
+      },
+    })
+    sbApi.exportStrategyVersion.mockResolvedValue({
+      exportSchemaVersion: 1,
+      exportedAt: '2026-12-18T12:00:00Z',
+      strategy: {
+        id: 's-exp',
+        name: 'Saved Strategy',
+        description: null,
+        kind: 'custom_dsl',
+        templateKey: null,
+        blueprintKey: null,
+      },
+      version: {
+        id: 'v-exp',
+        versionNumber: 1,
+        causalityMode: 'closed_bar',
+        notes: null,
+        params: {},
+        definition: sampleDef,
+        definitionSha256: 'sha-1',
+        warmupBars: 40,
+        riskConfig: createDefaultRiskConfig(),
+        executionGuards: createDefaultExecutionGuards(),
+      },
+      ruleSummaryEn: 'EN',
+      ruleSummaryEs: 'ES',
+    })
+
+    const store = useStrategyBuilderStore()
+
+    // Unsaved draft export works without calling API
+    const unsavedExport = await store.exportCurrentConfig()
+    expect(sbApi.exportStrategyVersion).not.toHaveBeenCalled()
+    expect(unsavedExport?.exportSchemaVersion).toBe(1)
+    expect(unsavedExport?.strategy.id).toBe('draft')
+
+    // Save v1, then clean export calls backend API
+    store.setDraftName('Saved Strategy')
+    await store.saveVersion('v1')
+    expect(store.isDirty).toBe(false)
+
+    const savedExport = await store.exportCurrentConfig()
+    expect(sbApi.exportStrategyVersion).toHaveBeenCalledWith('s-exp', 'v-exp')
+    expect(savedExport?.version.definitionSha256).toBe('sha-1')
+
+    // Import valid standalone JSON while editing existing strategy preserves selectedStrategyId, marks dirty, and validates
+    const importedOk = await store.importConfigFromJson(
+      JSON.stringify({
+        name: 'Imported SMC',
+        definition: {
+          schema_version: 1,
+          base_timeframe: 'M15',
+          supported_symbols: ['XAUUSD'],
+          indicators: [{ id: 'swing', type: 'SwingPivotStructure', params: { left_bars: 5, right_lag: 3 } }],
+          rules: {
+            long_entry: {
+              op: 'GT',
+              left: { kind: 'indicator', indicator_id: 'swing', output: 'bos_confirmed', offset: 0 },
+              right: { kind: 'constant', value: 0 },
+            },
+            short_entry: null,
+            long_exit: null,
+            short_exit: null,
+          },
+          conflict_policy: 'skip',
+        },
+        risk_config: {
+          sl_mode: 'atr_multiple',
+          sl_atr_mult: 1.5,
+          sl_pips: null,
+          tp_mode: 'rr_multiple',
+          target_rr: 3.0,
+          tp_atr_mult: null,
+          tp_pips: null,
+          sizing_mode: 'fixed_lots',
+          fixed_lots: 0.2,
+          risk_pct: null,
+          risk_usd: null,
+          be_trigger_r: null,
+          be_offset_pips: 0,
+          trail_mode: 'none',
+          trail_atr_mult: null,
+          trail_r_mult: null,
+        },
+      }),
+    )
+    expect(importedOk).toBe(true)
+    expect(store.selectedStrategyId).toBe('s-exp')
+    expect(store.draftName).toBe('Imported SMC')
+    expect(store.draftDefinition.indicators[0].type).toBe('SwingPivotStructure')
+    expect(store.draftRiskConfig.targetRr).toBe(3.0)
+    expect(store.isDirty).toBe(true)
+    expect(sbApi.validateStrategyDsl).toHaveBeenCalled()
+
+    // Invalid JSON sets error and returns false
+    const badImport = await store.importConfigFromJson('{broken')
+    expect(badImport).toBe(false)
+    expect(store.error?.code).toBe('INVALID_IMPORT_JSON')
   })
 })
