@@ -94,12 +94,17 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
       return strategyTypes
     }
     if (dep === '../stores/strategies') {
-      return { isPromotionEligible: (d: { paperTradesCount: number; minPaperTrades: number; hasUnresolvedMismatch: boolean }) => d.paperTradesCount >= d.minPaperTrades && !d.hasUnresolvedMismatch }
+      return {
+        isPromotionEligible: (d: { mode: string; paperTradesCount: number; minPaperTrades: number; hasUnresolvedMismatch: boolean }) =>
+          d.mode === 'broker_demo' && d.paperTradesCount >= d.minPaperTrades && !d.hasUnresolvedMismatch,
+      }
     }
     if (dep === './StrategyConditionRow.vue') return extraComponents.StrategyConditionRow ?? StrategyConditionRow
     if (dep === './StrategyRuleGroupEditor.vue') return extraComponents.StrategyRuleGroupEditor ?? StrategyRuleGroupEditor
     if (dep === './StrategyPresetSelector.vue') return { template: '<div />' }
     if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
+    if (dep === './DeploymentPositionsTable.vue') return { template: '<div />' }
+    if (dep === './DeploymentParityCard.vue') return { template: '<div />' }
     if (dep === './MandateConfirmModal.vue') return { template: '<div />' }
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub

@@ -120,11 +120,15 @@
       :running-action="runningAction"
       :promotion-readiness-by-version="promotionReadinessByVersion"
       :checking-promotion-version-id="checkingPromotionVersionId"
+      :parity-by-deployment="parityByDeployment"
+      :loading-parity-id="loadingParityId"
       @create-deployment="createDeployment"
       @start-paper="startPaper"
       @pause="pauseDeployment"
       @step="stepDeployment"
       @reconcile="reconcileDeployment"
+      @flatten="flattenDeployment"
+      @load-parity="loadParityDrift"
       @promote-live="onPromoteLive"
       @load-events="loadEvents"
       @check-promotion-readiness="onCheckPromotionReadiness"
@@ -209,9 +213,11 @@ const {
   lastMismatches,
   capabilities,
   preflightByDeployment,
+  parityByDeployment,
   bridgeSymbolsByAccount,
   loadingPreflightId,
   syncingPreflightId,
+  loadingParityId,
   loadingBridgeSymbolsAccount,
   promotionReadinessByVersion,
   checkingPromotionVersionId,
@@ -243,6 +249,8 @@ const {
   loadPreflight,
   syncPreflightCandles,
   startBrokerDemo,
+  flattenDeployment,
+  loadParityDrift,
   loadBridgeAccountSymbols,
   startPaper,
   pauseDeployment,
@@ -369,8 +377,8 @@ const onPromoteLive = async (payload: { id: string; mandate: PromoteLiveInput })
   await promoteLive(payload.id, payload.mandate)
 }
 
-const onCheckPromotionReadiness = async (payload: { strategyId: string; versionId: string }) => {
-  await checkPromotionReadiness(payload.strategyId, payload.versionId)
+const onCheckPromotionReadiness = async (payload: { strategyId: string; versionId: string; runId?: string | null }) => {
+  await checkPromotionReadiness(payload.strategyId, payload.versionId, payload.runId)
 }
 
 const onExportStrategy = async (strategyId: string) => {

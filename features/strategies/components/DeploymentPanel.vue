@@ -16,9 +16,12 @@
 
     <div data-help-id="strategies-execution" class="dub-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          {{ t('strategies.execution.title') }}
-        </h2>
+        <div class="flex items-center gap-1.5">
+          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            {{ t('strategies.execution.title') }}
+          </h2>
+          <AppHelpTooltip v-bind="getTooltipProps('broker_demo')" @learn-more="openGlossary" />
+        </div>
         <div v-if="capabilities" class="flex items-center gap-1.5">
           <AppBadge variant="info" size="xs">
             {{ capabilities.broker }} · hedging={{ capabilities.closeByTicketRequired }}
@@ -68,30 +71,56 @@
           {{ t('strategies.execution.mismatch_banner') }}
         </div>
 
+        <StrategyPipelineStepper
+          compact
+          :strategy-id="dep.strategyId"
+          :backtested="Boolean(dep.baselineBacktestRunId)"
+          :demo-active="dep.mode === 'broker_demo' || dep.mode === 'live'"
+          :live-active="dep.mode === 'live'"
+        />
+
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div class="space-y-1">
             <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {{ dep.name }} · {{ dep.symbol }} ({{ dep.timeframe }})
+              {{ dep.name }} · {{ dep.canonicalSymbol || dep.symbol }}
+              <span v-if="dep.brokerSymbol && dep.brokerSymbol !== (dep.canonicalSymbol || dep.symbol)" class="font-mono text-zinc-500">
+                → {{ dep.brokerSymbol }}
+              </span>
+              ({{ dep.timeframe }})
             </h3>
-            <p class="text-xs text-zinc-500">
-              {{ dep.accountRef }} · Paper {{ dep.paperTradesCount }}/{{ dep.minPaperTrades }}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
+              <span>{{ dep.accountRef }}</span>
+              <span>· {{ dep.paperTradesCount }}/{{ dep.minPaperTrades }}</span>
+              <span v-if="dep.magicNumber" class="inline-flex items-center gap-1 font-mono">
+                · {{ t('strategies.execution.magic_number') }} {{ dep.magicNumber }}
+                <AppHelpTooltip v-bind="getTooltipProps('magic_number')" @learn-more="openGlossary" />
+              </span>
+              <span v-if="dep.mode === 'broker_demo'" class="font-mono text-emerald-700 dark:text-emerald-300">
+                · {{ formatRunnerSummary(dep) }}
+              </span>
+            </div>
+            <p v-if="dep.runnerError" class="text-xs text-rose-600 dark:text-rose-400 font-mono">
+              {{ dep.runnerError }}
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <AppBadge
-              v-if="isCustomDslDeployment(dep)"
+              v-if="isCustomDslDeployment(dep) || readinessFor(dep) !== null"
               :variant="readinessFor(dep)?.paperReady ? 'success' : 'warning'"
               size="xs"
             >
               {{ readinessFor(dep)?.paperReady ? t('strategies.execution.paper_ready_badge') : t('strategies.execution.paper_blocked_badge') }}
             </AppBadge>
-            <AppBadge :variant="dep.mode === 'live' ? 'danger' : 'info'" size="xs">{{ dep.mode.toUpperCase() }}</AppBadge>
+            <AppBadge :variant="modeBadgeVariant(dep.mode)" size="xs" :data-testid="`mode-badge-${dep.id}`">
+              {{ modeBadgeLabel(dep.mode) }}
+            </AppBadge>
             <AppBadge :variant="deploymentStatusVariant(dep.status)" size="xs">{{ dep.status }}</AppBadge>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <AppButton
+            v-if="dep.mode === 'paper' || dep.mode === 'sim_paper'"
             size="sm"
             variant="secondary"
             :data-testid="`start-paper-${dep.id}`"
@@ -102,27 +131,45 @@
             {{ t('strategies.execution.start_paper') }}
           </AppButton>
           <AppButton
-            v-if="isCustomDslDeployment(dep)"
+            v-if="dep.mode !== 'live'"
             size="sm"
             variant="subtle"
+            :data-testid="`check-readiness-${dep.id}`"
             :loading="checkingPromotionVersionId === dep.strategyVersionId"
-            @click="$emit('check-promotion-readiness', { strategyId: dep.strategyId, versionId: dep.strategyVersionId })"
+            @click="$emit('check-promotion-readiness', { strategyId: dep.strategyId, versionId: dep.strategyVersionId, runId: dep.baselineBacktestRunId ?? null })"
           >
             {{ t('strategies.execution.check_readiness') }}
           </AppButton>
           <AppButton size="sm" variant="subtle" :loading="runningAction" @click="$emit('pause', dep.id)">
             {{ t('strategies.execution.pause') }}
           </AppButton>
-          <AppButton size="sm" variant="primary" :loading="runningAction" @click="$emit('step', dep.id)">
+          <AppButton
+            v-if="dep.mode === 'paper' || dep.mode === 'sim_paper'"
+            size="sm"
+            variant="primary"
+            :loading="runningAction"
+            @click="$emit('step', dep.id)"
+          >
             {{ t('strategies.execution.step') }}
           </AppButton>
           <AppButton size="sm" variant="secondary" :loading="runningAction" @click="$emit('reconcile', dep.id)">
             {{ t('strategies.execution.reconcile') }}
           </AppButton>
           <AppButton
-            v-if="dep.mode === 'paper'"
+            v-if="dep.mode === 'broker_demo' || dep.mode === 'live'"
             size="sm"
             variant="danger"
+            :data-testid="`flatten-${dep.id}`"
+            :loading="runningAction"
+            @click="$emit('flatten', dep.id)"
+          >
+            {{ t('strategies.execution.flatten_btn') }}
+          </AppButton>
+          <AppButton
+            v-if="dep.mode !== 'live'"
+            size="sm"
+            variant="danger"
+            :data-testid="`promote-live-${dep.id}`"
             :disabled="!isPromotionEligible(dep)"
             @click="openMandate(dep)"
           >
@@ -140,9 +187,24 @@
           </ul>
         </div>
 
-        <p v-if="dep.mode === 'paper' && !isPromotionEligible(dep)" class="text-xs text-zinc-500">
+        <p v-if="dep.mode === 'paper' || dep.mode === 'sim_paper'" class="text-xs text-zinc-500">
+          {{ t('strategies.execution.sim_paper_d1_note') }}
+        </p>
+        <p v-else-if="dep.mode === 'broker_demo' && !isPromotionEligible(dep)" class="text-xs text-zinc-500">
           {{ t('strategies.execution.promotion_blocked') }}
         </p>
+
+        <DeploymentPositionsTable
+          v-if="dep.mode === 'broker_demo' || dep.openPositions.length > 0 || (dep.positionStates?.length ?? 0) > 0"
+          :deployment="dep"
+        />
+
+        <DeploymentParityCard
+          v-if="dep.mode === 'broker_demo'"
+          :parity="parityByDeployment[dep.id] ?? null"
+          :loading="loadingParityId === dep.id"
+          @refresh="$emit('load-parity', dep.id)"
+        />
       </div>
     </div>
 
@@ -178,18 +240,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
-import { deploymentStatusVariant } from '../composables/strategyView'
+import { deploymentStatusVariant, formatBarCloseCountdown } from '../composables/strategyView'
 import { isPromotionEligible } from '../stores/strategies'
 import MandateConfirmModal from './MandateConfirmModal.vue'
+import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
+import DeploymentPositionsTable from './DeploymentPositionsTable.vue'
+import DeploymentParityCard from './DeploymentParityCard.vue'
 import type {
   BookMismatch,
   BrokerCapabilities,
   DataQualityStatus,
   Deployment,
+  DeploymentMode,
   ExecutionEvent,
+  ParityDriftReport,
   PromoteLiveInput,
   PromotionReadiness,
   UserStrategy,
@@ -206,9 +273,13 @@ const props = withDefaults(defineProps<{
   runningAction: boolean
   promotionReadinessByVersion?: Record<string, PromotionReadiness>
   checkingPromotionVersionId?: string | null
+  parityByDeployment?: Record<string, ParityDriftReport>
+  loadingParityId?: string | null
 }>(), {
   promotionReadinessByVersion: () => ({}),
   checkingPromotionVersionId: null,
+  parityByDeployment: () => ({}),
+  loadingParityId: null,
 })
 
 const emit = defineEmits<{
@@ -217,9 +288,11 @@ const emit = defineEmits<{
   (e: 'pause', id: string): void
   (e: 'step', id: string): void
   (e: 'reconcile', id: string): void
+  (e: 'flatten', id: string): void
+  (e: 'load-parity', id: string): void
   (e: 'promote-live', payload: { id: string; mandate: PromoteLiveInput }): void
   (e: 'load-events', id: string): void
-  (e: 'check-promotion-readiness', payload: { strategyId: string; versionId: string }): void
+  (e: 'check-promotion-readiness', payload: { strategyId: string; versionId: string; runId?: string | null }): void
 }>()
 
 const { t } = useI18n()
@@ -230,6 +303,21 @@ const symbol = ref('EURUSD')
 const accountRef = ref('')
 const minPaperTrades = ref('10')
 const mandateTarget = ref<Deployment | null>(null)
+const nowMs = ref(Date.now())
+let ticker: ReturnType<typeof setInterval> | null = null
+
+onMounted(() => {
+  ticker = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (ticker !== null) {
+    clearInterval(ticker)
+    ticker = null
+  }
+})
 
 watch(
   () => props.strategies,
@@ -266,8 +354,32 @@ const readinessFor = (dep: Deployment): PromotionReadiness | null =>
   props.promotionReadinessByVersion[dep.strategyVersionId] ?? null
 
 const isStartPaperBlocked = (dep: Deployment): boolean => {
-  if (!isCustomDslDeployment(dep)) return false
-  return readinessFor(dep)?.paperReady !== true
+  const readiness = readinessFor(dep)
+  if (!isCustomDslDeployment(dep)) {
+    return readiness ? readiness.paperReady !== true : false
+  }
+  return readiness?.paperReady !== true
+}
+
+const modeBadgeVariant = (mode: DeploymentMode): 'info' | 'primary' | 'danger' => {
+  if (mode === 'live') return 'danger'
+  if (mode === 'broker_demo') return 'primary'
+  return 'info'
+}
+
+const modeBadgeLabel = (mode: DeploymentMode): string => {
+  if (mode === 'live') return t('strategies.execution.mode_live_real')
+  if (mode === 'broker_demo') return t('strategies.execution.mode_broker_demo')
+  return t('strategies.execution.mode_sim_paper')
+}
+
+const formatRunnerSummary = (dep: Deployment): string => {
+  if (dep.status === 'demo_running') {
+    return `${t('strategies.execution.runner_running')} · ${t('strategies.execution.runner_next_close')} ${dep.timeframe} ${formatBarCloseCountdown(dep.timeframe, nowMs.value)}`
+  }
+  if (dep.status === 'reconciling') return t('strategies.execution.runner_reconciling')
+  if (dep.status === 'halted') return t('strategies.execution.runner_halted')
+  return t('strategies.execution.runner_paused')
 }
 
 const confirmPromote = (mandate: PromoteLiveInput) => {

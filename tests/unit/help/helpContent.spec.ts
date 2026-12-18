@@ -53,6 +53,9 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
   'session_vwap',
   'atr_percentile_regime',
   'strategy_export_json',
+  'broker_demo',
+  'magic_number',
+  'parity_drift',
   // mt5 (4)
   'ingest_token',
   'allow_webrequest',

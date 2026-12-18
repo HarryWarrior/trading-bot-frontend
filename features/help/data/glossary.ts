@@ -930,6 +930,70 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
       es: 'Pulsa Exportar JSON o Copiar JSON en el constructor, ajusta en Python y vuelve a cargarlo con Importar JSON.',
     },
   },
+  {
+    id: 'broker_demo',
+    category: 'strategies',
+    title: {
+      en: 'MT5 Broker-Demo Execution (Spec 016)',
+      es: 'Ejecución en MT5 Broker-Demo (Spec 016)',
+    },
+    summary: {
+      en: 'Autonomous closed-bar execution routed to a real MT5 Demo account (trade_mode = demo) with exact Spec 010 sizing, Break-Even, and trailing stops.',
+      es: 'Ejecución autónoma en cierre de barra conectada a una cuenta MT5 Demo real (trade_mode = demo) con lotaje, Break-Even y trailing Spec 010 exactos.',
+    },
+    whyItMatters: {
+      en: 'Unlike in-memory Sim Paper, MT5 Demo trades execute against live broker spreads, swaps, and fills — and count 1-for-1 toward the Live promotion gate.',
+      es: 'A diferencia de Sim Paper en memoria, MT5 Demo opera sobre spreads, swaps y ejecuciones reales del broker, y cuenta 1 a 1 para el gate de promoción a Live.',
+    },
+    example: {
+      en: 'Complete 20 MT5 Demo trades with zero unresolved mismatches before signing a Live Mandate.',
+      es: 'Completa 20 operaciones en MT5 Demo sin discrepancias abiertas antes de firmar un Mandato Live.',
+    },
+  },
+  {
+    id: 'magic_number',
+    category: 'strategies',
+    title: {
+      en: 'Per-Deployment Magic Number',
+      es: 'Magic Number por Despliegue',
+    },
+    summary: {
+      en: 'Deterministic MT5 order identifier (200000..999999) assigned to each deployment so multiple bots can run concurrently on one Demo account safely.',
+      es: 'Identificador determinista de órdenes MT5 (200000..999999) asignado a cada bot para ejecutar múltiples estrategias a la vez en una misma cuenta Demo.',
+    },
+    whyItMatters: {
+      en: 'Reconciliation, Break-Even/trailing modifications, and Emergency Flatten filter strictly by magic_number so bots never touch manual or sibling trades.',
+      es: 'La reconciliación, modificaciones de SL/TP y Emergency Flatten filtran por magic_number para no tocar nunca trades manuales ni de otros bots.',
+    },
+    example: {
+      en: 'Bot A (EURUSD M15, #245678) and Bot B (XAUUSD H1, #612094) coexist on the same Demo login.',
+      es: 'El Bot A (EURUSD M15, #245678) y el Bot B (XAUUSD H1, #612094) conviven en el mismo login Demo.',
+    },
+  },
+  {
+    id: 'parity_drift',
+    category: 'strategies',
+    title: {
+      en: 'Backtest vs. Broker-Demo Parity Drift',
+      es: 'Deriva de Paridad Backtest vs. Broker-Demo',
+    },
+    summary: {
+      en: 'Compares realized MT5 Demo trades, Win Rate, Avg R, actual spread, and slippage against the baseline Spec 010 backtest run.',
+      es: 'Compara operaciones reales en MT5 Demo, Tasa de Acierto, Avg R, spread real y slippage frente al backtest Spec 010 de referencia.',
+    },
+    whyItMatters: {
+      en: 'Detects broker execution friction, wider-than-modeled spreads, or signal discrepancies before real capital is put at risk.',
+      es: 'Detecta fricción del broker, spreads mayores a los simulados o desviaciones de señal antes de arriesgar capital real.',
+    },
+    formula: {
+      en: 'Status: In Sync (< 1.5x spread/R delta) · Mild Drift · High Drift',
+      es: 'Estado: En Sincronía · Deriva Leve · Deriva Alta',
+    },
+    example: {
+      en: 'Metrics display "—" while 0 closed MT5 Demo trades have settled.',
+      es: 'Las métricas muestran "—" mientras haya 0 operaciones MT5 Demo cerradas.',
+    },
+  },
 
   // --- MT5 Connection (4) ---
   {
