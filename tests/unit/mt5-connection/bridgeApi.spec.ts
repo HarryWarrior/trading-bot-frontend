@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/composables/useApiClient'
-import { bridgeApi, EA_FILE_NAME, toBridgeAccount, toBridgePagination, toIngestToken } from '~/features/mt5-connection/api/bridge'
+import {
+  bridgeApi,
+  EA_FILE_NAME,
+  toBridgeAccount,
+  toBridgePagination,
+  toBridgeSymbolSpec,
+  toIngestToken,
+} from '~/features/mt5-connection/api/bridge'
 
 const fetchMock = vi.fn()
 const ok = (data: unknown) => ({ success: true, data, message: 'ok', meta: { timestamp: 't', version: 'v1' } })
@@ -31,10 +38,26 @@ describe('bridge mappers', () => {
     expect(Object.keys(token)).not.toContain('plaintext')
   })
 
-  it('maps an account with its computed status', () => {
+  it('maps an account with its computed status and EA v2.1 execution capability fields', () => {
     expect(toBridgeAccount(accountDto)).toEqual({
       accountRef: '123@Broker-Demo', login: 123, server: 'Broker-Demo', balance: 1000.5, equity: 990.25,
       terminalBuild: 4000, lastHeartbeat: '2026-11-25T10:00:00Z', lastDealAt: null, status: 'connected',
+    })
+
+    expect(toBridgeAccount({
+      ...accountDto,
+      trade_mode: 'demo',
+      margin_mode: 'hedging',
+      order_execution_enabled: true,
+      allow_demo_execution: true,
+      allow_real_execution: false,
+    })).toMatchObject({
+      accountRef: '123@Broker-Demo',
+      tradeMode: 'demo',
+      marginMode: 'hedging',
+      orderExecutionEnabled: true,
+      allowDemoExecution: true,
+      allowRealExecution: false,
     })
   })
 
@@ -97,5 +120,57 @@ describe('bridgeApi', () => {
     const err = await bridgeApi.downloadEa().catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err).toMatchObject({ code: 'NOT_FOUND', status: 404 })
+  })
+
+  it('lists streamed broker symbol specs for an account via listAccountSymbols', async () => {
+    const symDto = {
+      symbol: 'GOLD',
+      bid: 2650.2,
+      ask: 2650.55,
+      spread_points: 35,
+      point: 0.01,
+      contract_size: 100,
+      tick_size: 0.01,
+      tick_value: 1,
+      volume_min: 0.01,
+      volume_step: 0.01,
+      volume_max: 50,
+      stops_level: 10,
+      freeze_level: 5,
+      market_open: true,
+      tick_time: '2026-12-18T12:00:00Z',
+      trade_mode: 'demo',
+    }
+
+    expect(toBridgeSymbolSpec(symDto)).toEqual({
+      symbol: 'GOLD',
+      bid: 2650.2,
+      ask: 2650.55,
+      spreadPoints: 35,
+      point: 0.01,
+      contractSize: 100,
+      tickSize: 0.01,
+      tickValue: 1,
+      volumeMin: 0.01,
+      volumeStep: 0.01,
+      volumeMax: 50,
+      stopsLevel: 10,
+      freezeLevel: 5,
+      marketOpen: true,
+      tickTime: '2026-12-18T12:00:00Z',
+      tradeMode: 'demo',
+    })
+
+    fetchMock.mockResolvedValueOnce(ok({
+      account_ref: '123@Broker-Demo',
+      trade_mode: 'demo',
+      items: [symDto],
+    }))
+    const res = await bridgeApi.listAccountSymbols('123@Broker-Demo')
+    expect(fetchMock.mock.calls[0][0]).toBe('/mt5-bridge/accounts/123%40Broker-Demo/symbols')
+    expect(res.accountRef).toBe('123@Broker-Demo')
+    expect(res.tradeMode).toBe('demo')
+    expect(res.items).toHaveLength(1)
+    expect(res.items[0].contractSize).toBe(100)
   })
 })

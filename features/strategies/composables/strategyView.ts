@@ -12,6 +12,10 @@ export const STRATEGY_ERROR_CODES = [
   'KILL_SWITCH_ACTIVE',
   'STALE_DATA',
   'STALE_MARKET_DATA',
+  'VERSION_SAVE_REQUIRED',
+  'SANDBOX_EXECUTION_FORBIDDEN',
+  'PREFLIGHT_FAILED',
+  'DEMO_MODE_REQUIRED',
 ] as const
 
 export const strategyErrorKey = (code: string | null | undefined): string => {
@@ -30,7 +34,7 @@ export const debounceSearch = <T extends (...args: never[]) => void>(fn: T, dela
 }
 
 export const deploymentStatusVariant = (status: string): 'success' | 'warning' | 'danger' | 'neutral' => {
-  if (status === 'live_running' || status === 'paper_running') return 'success'
+  if (status === 'live_running' || status === 'demo_running' || status === 'paper_running') return 'success'
   if (status === 'reconciling' || status === 'paused') return 'warning'
   if (status === 'halted') return 'danger'
   return 'neutral'

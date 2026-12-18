@@ -415,6 +415,10 @@ export const strategiesMessages = {
     'strategies.errors.KILL_SWITCH_ACTIVE': 'Global HALT kill switch is active.',
     'strategies.errors.STALE_DATA': 'Market feed is stale; entry blocked fail-closed.',
     'strategies.errors.STALE_MARKET_DATA': 'Market feed is stale; entry blocked fail-closed.',
+    'strategies.errors.VERSION_SAVE_REQUIRED': 'This backtest has unsaved parameter overrides; save a new strategy version first.',
+    'strategies.errors.SANDBOX_EXECUTION_FORBIDDEN': 'Discovery sandbox accounts cannot be used for bot execution.',
+    'strategies.errors.PREFLIGHT_FAILED': 'Pre-flight checks are incomplete; resolve all blocking reasons before starting.',
+    'strategies.errors.DEMO_MODE_REQUIRED': 'Broker Demo deployments require a connected MT5 account in demo trade mode.',
     'strategies.errors.generic': 'Strategy execution request failed.',
   },
   es: {
@@ -833,6 +837,10 @@ export const strategiesMessages = {
     'strategies.errors.KILL_SWITCH_ACTIVE': 'El boton de panico HALT global esta activo.',
     'strategies.errors.STALE_DATA': 'Datos de mercado obsoletos; entrada bloqueada.',
     'strategies.errors.STALE_MARKET_DATA': 'Datos de mercado obsoletos; entrada bloqueada.',
+    'strategies.errors.VERSION_SAVE_REQUIRED': 'Este backtest tiene parametros sin guardar; guarda primero una nueva version.',
+    'strategies.errors.SANDBOX_EXECUTION_FORBIDDEN': 'Las cuentas sandbox de descubrimiento no pueden usarse para ejecucion.',
+    'strategies.errors.PREFLIGHT_FAILED': 'Las verificaciones previas estan incompletas; resuelve los bloqueos antes de iniciar.',
+    'strategies.errors.DEMO_MODE_REQUIRED': 'Los despliegues MT5 Demo requieren una cuenta MT5 conectada en modo demo.',
     'strategies.errors.generic': 'Error en la solicitud de ejecucion.',
   },
 } as const

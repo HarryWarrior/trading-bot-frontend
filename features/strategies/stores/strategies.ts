@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '~/composables/useApiClient'
+import { bridgeApi, type BridgeSymbolSpec } from '~/features/mt5-connection'
 import { strategiesApi } from '../api/strategiesApi'
 import { strategyBuilderApi } from '../api/strategyBuilderApi'
 import { backtesterApi } from '../api/backtesterApi'
@@ -16,16 +17,23 @@ import type {
   CandleSyncJob,
   ClampEvent,
   CreateBacktestRunInput,
+  CreateDeploymentInput,
+  CreateFromBacktestInput,
   Deployment,
   ExecutionEvent,
   ExecutionGuards,
+  FlattenResult,
   PageMeta,
   PageResult,
+  ParityDriftReport,
+  PreflightReport,
+  PreflightSyncResult,
   PromoteLiveInput,
   PromotionReadiness,
   RiskConfig,
   RunBenchmarks,
   RunCostSensitivity,
+  StartBrokerDemoInput,
   StoreErrorInfo,
   StrategyConfigExport,
   StrategyTemplate,
@@ -44,7 +52,7 @@ export const DEFAULT_TRADES_PAGE_SIZE = 20
 const isActiveRunStatus = (status: string): boolean => ACTIVE_RUN_STATUSES.has(status)
 
 export const isPromotionEligible = (dep: Deployment): boolean =>
-  dep.paperTradesCount >= dep.minPaperTrades && !dep.hasUnresolvedMismatch
+  dep.mode === 'broker_demo' && dep.paperTradesCount >= dep.minPaperTrades && !dep.hasUnresolvedMismatch
 
 const toError = (err: unknown): StoreErrorInfo => {
   if (err instanceof ApiError) {
@@ -84,6 +92,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const lastClamps = ref<ClampEvent[]>([])
   const lastMismatches = ref<BookMismatch[]>([])
   const capabilities = ref<BrokerCapabilities | null>(null)
+  const preflightByDeployment = ref<Record<string, PreflightReport>>({})
+  const parityByDeployment = ref<Record<string, ParityDriftReport>>({})
+  const bridgeSymbolsByAccount = ref<Record<string, BridgeSymbolSpec[]>>({})
+  const loadingPreflightId = ref<string | null>(null)
+  const syncingPreflightId = ref<string | null>(null)
+  const loadingParityId = ref<string | null>(null)
+  const loadingBridgeSymbolsAccount = ref<string | null>(null)
   const promotionReadinessByVersion = ref<Record<string, PromotionReadiness>>({})
   const checkingPromotionVersionId = ref<string | null>(null)
   const exportingStrategyId = ref<string | null>(null)
@@ -637,6 +652,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastClamps.value = []
     lastMismatches.value = []
     capabilities.value = null
+    preflightByDeployment.value = {}
+    parityByDeployment.value = {}
+    bridgeSymbolsByAccount.value = {}
+    loadingPreflightId.value = null
+    syncingPreflightId.value = null
+    loadingParityId.value = null
+    loadingBridgeSymbolsAccount.value = null
     promotionReadinessByVersion.value = {}
     checkingPromotionVersionId.value = null
     exportingStrategyId.value = null
@@ -653,15 +675,7 @@ export const useStrategiesStore = defineStore('strategies', () => {
     else deployments.value = [dep, ...deployments.value]
   }
 
-  const createDeployment = async (payload: {
-    name: string
-    strategyId: string
-    strategyVersionId?: string | null
-    symbol: string
-    timeframe: string
-    accountRef: string
-    minPaperTrades?: number
-  }) => {
+  const createDeployment = async (payload: CreateDeploymentInput) => {
     runningAction.value = true
     clearError()
     try {
@@ -673,6 +687,119 @@ export const useStrategiesStore = defineStore('strategies', () => {
       return null
     } finally {
       runningAction.value = false
+    }
+  }
+
+  const createDeploymentFromBacktest = async (runId: string, payload: CreateFromBacktestInput): Promise<Deployment | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const dep = await executionApi.fromBacktest(runId, payload)
+      replaceDeployment(dep)
+      return dep
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const loadPreflight = async (deploymentId: string): Promise<PreflightReport | null> => {
+    loadingPreflightId.value = deploymentId
+    clearError()
+    try {
+      const report = await executionApi.getPreflight(deploymentId)
+      preflightByDeployment.value = {
+        ...preflightByDeployment.value,
+        [deploymentId]: report,
+      }
+      return report
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      loadingPreflightId.value = null
+    }
+  }
+
+  const syncPreflightCandles = async (deploymentId: string): Promise<PreflightSyncResult | null> => {
+    syncingPreflightId.value = deploymentId
+    clearError()
+    try {
+      const res = await executionApi.syncPreflightCandles(deploymentId)
+      return res
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      syncingPreflightId.value = null
+    }
+  }
+
+  const startBrokerDemo = async (deploymentId: string, payload: StartBrokerDemoInput): Promise<Deployment | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const dep = await executionApi.startBrokerDemo(deploymentId, payload)
+      replaceDeployment(dep)
+      return dep
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const flattenDeployment = async (deploymentId: string): Promise<FlattenResult | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const res = await executionApi.flattenDeployment(deploymentId)
+      replaceDeployment(res.deployment)
+      return res
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const loadParityDrift = async (deploymentId: string): Promise<ParityDriftReport | null> => {
+    loadingParityId.value = deploymentId
+    clearError()
+    try {
+      const report = await executionApi.getParityDrift(deploymentId)
+      parityByDeployment.value = {
+        ...parityByDeployment.value,
+        [deploymentId]: report,
+      }
+      return report
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      loadingParityId.value = null
+    }
+  }
+
+  const loadBridgeAccountSymbols = async (accountRef: string): Promise<BridgeSymbolSpec[]> => {
+    loadingBridgeSymbolsAccount.value = accountRef
+    clearError()
+    try {
+      const res = await bridgeApi.listAccountSymbols(accountRef)
+      bridgeSymbolsByAccount.value = {
+        ...bridgeSymbolsByAccount.value,
+        [accountRef]: res.items,
+      }
+      return res.items
+    } catch (err) {
+      recordError(err)
+      return []
+    } finally {
+      loadingBridgeSymbolsAccount.value = null
     }
   }
 
@@ -853,6 +980,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastClamps,
     lastMismatches,
     capabilities,
+    preflightByDeployment,
+    parityByDeployment,
+    bridgeSymbolsByAccount,
+    loadingPreflightId,
+    syncingPreflightId,
+    loadingParityId,
+    loadingBridgeSymbolsAccount,
     promotionReadinessByVersion,
     checkingPromotionVersionId,
     exportingStrategyId,
@@ -883,6 +1017,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
     stopBacktestPolling,
     reset,
     createDeployment,
+    createDeploymentFromBacktest,
+    loadPreflight,
+    syncPreflightCandles,
+    startBrokerDemo,
+    flattenDeployment,
+    loadParityDrift,
+    loadBridgeAccountSymbols,
     startPaper,
     pauseDeployment,
     stepDeployment,

@@ -73,6 +73,36 @@ export interface BridgeAccount {
   lastHeartbeat: string | null
   lastDealAt: string | null
   status: BridgeAccountStatus
+  tradeMode?: 'demo' | 'contest' | 'real' | string | null
+  marginMode?: 'hedging' | 'netting' | string | null
+  orderExecutionEnabled?: boolean
+  allowDemoExecution?: boolean
+  allowRealExecution?: boolean
+}
+
+export interface BridgeSymbolSpec {
+  symbol: string
+  bid: number
+  ask: number
+  spreadPoints: number
+  point: number
+  contractSize: number
+  tickSize: number
+  tickValue: number
+  volumeMin: number
+  volumeStep: number
+  volumeMax: number
+  stopsLevel: number
+  freezeLevel: number
+  marketOpen: boolean
+  tickTime: string | null
+  tradeMode: string | null
+}
+
+export interface BridgeAccountSymbols {
+  accountRef: string
+  tradeMode: string | null
+  items: BridgeSymbolSpec[]
 }
 
 export interface EaFile {
