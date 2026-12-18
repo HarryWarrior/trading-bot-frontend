@@ -377,6 +377,21 @@ describe('Spec 010 components', () => {
     expect(plotlyReactMock).toHaveBeenCalledTimes(1)
     const traces = plotlyReactMock.mock.calls[0][1]
     expect(traces.length).toBe(5)
+
+    await wrapper.find('[data-testid="benchmark-preset-strategy-bh"]').trigger('click')
+    await Vue.nextTick()
+    await new Promise((r) => setTimeout(r, 0))
+    const vsBhTraces = plotlyReactMock.mock.calls[plotlyReactMock.mock.calls.length - 1][1]
+    const vsBhLayout = plotlyReactMock.mock.calls[plotlyReactMock.mock.calls.length - 1][2]
+    expect(vsBhTraces.length).toBe(2)
+    expect(vsBhLayout.yaxis?.autorange).toBe(true)
+
+    await wrapper.find('[data-testid="toggle-series-bh"]').trigger('click')
+    await Vue.nextTick()
+    await new Promise((r) => setTimeout(r, 0))
+    const singleTraces = plotlyReactMock.mock.calls[plotlyReactMock.mock.calls.length - 1][1]
+    expect(singleTraces.length).toBe(1)
+    expect(singleTraces[0].name).toBe('Strategy')
   })
 
   it('BacktestCostSensitivityPanel renders friction sweep rows and nullable break-even multiplier', () => {
