@@ -1,6 +1,6 @@
 # 016 — Universal Strategy-to-Broker-Demo Execution & Drift Monitor UI (frontend design)
 
-- **Status:** in-progress
+- **Status:** done
 - **Date:** 2026-12-18
 - **Backend (source of truth):** `Trading-bot-backend/specs/016-broker-demo-execution-and-parity/design.md`
 - **Depends on:** [002](../002-mt5-connection-ui/design.md) (`mt5` bridge & ingest token), [003](../003-strategies-ui/design.md) (`DeploymentPanel`, `MandateConfirmModal`, `HALT`), [009](../009-observability-ui/design.md) (`AppErrorBanner` with `requestId`), [010](../010-backtest-inspector-ui/design.md) (`RiskConfig`, `ExecutionGuards`, backtest favorites), [011](../011-contextual-help-ui/design.md) (`AppHelpTooltip`), [014](../014-strategy-builder-ui/design.md) (`promotion-readiness`, `/strategies/builder`)
