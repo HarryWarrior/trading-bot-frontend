@@ -26,7 +26,9 @@ interface DeploymentDto {
   name: string
   strategy_id: string
   strategy_version_id: string
-  template_key: string
+  strategy_kind?: string
+  template_key: string | null
+  definition_sha256?: string | null
   symbol: string
   timeframe: string
   account_ref: string
@@ -101,7 +103,9 @@ export const toDeployment = (dto: DeploymentDto): Deployment => ({
   name: dto.name,
   strategyId: dto.strategy_id,
   strategyVersionId: dto.strategy_version_id,
-  templateKey: dto.template_key,
+  strategyKind: dto.strategy_kind === 'custom_dsl' ? 'custom_dsl' : dto.strategy_kind === 'template' ? 'template' : undefined,
+  templateKey: dto.template_key ?? null,
+  definitionSha256: dto.definition_sha256 ?? null,
   symbol: dto.symbol,
   timeframe: dto.timeframe,
   accountRef: dto.account_ref,

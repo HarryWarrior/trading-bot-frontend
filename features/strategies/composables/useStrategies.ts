@@ -30,5 +30,7 @@ export const useStrategies = () => {
     reconcileDeployment: store.reconcileDeployment,
     promoteLive: store.promoteLive,
     loadEvents: store.loadEvents,
+    checkPromotionReadiness: store.checkPromotionReadiness,
+    exportStrategyConfig: store.exportStrategyConfig,
   }
 }

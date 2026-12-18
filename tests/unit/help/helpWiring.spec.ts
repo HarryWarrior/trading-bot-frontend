@@ -15,7 +15,8 @@ describe('contextual help cross-page wiring', () => {
   })
 
   it('mounts HelpFirstVisitBanner on all 4 target pages with aligned route keys', () => {
-    expect(read('pages', 'strategies.vue')).toContain('<HelpFirstVisitBanner route-key="strategies"')
+    expect(read('pages', 'strategies', 'index.vue')).toContain('<HelpFirstVisitBanner route-key="strategies"')
+    expect(read('pages', 'strategies', 'builder.vue')).toContain('<HelpFirstVisitBanner route-key="strategies"')
     expect(read('pages', 'mt5.vue')).toContain('<HelpFirstVisitBanner route-key="mt5"')
     expect(read('pages', 'journal.vue')).toContain('<HelpFirstVisitBanner route-key="analytics"')
     expect(read('pages', 'trades.vue')).toContain('<HelpFirstVisitBanner route-key="journal"')
@@ -24,7 +25,7 @@ describe('contextual help cross-page wiring', () => {
   it('ensures every tour step data-help-id selector exists in the corresponding target feature/page templates', () => {
     const sourcesByTour: Record<string, string> = {
       strategies: [
-        read('pages', 'strategies.vue'),
+        read('pages', 'strategies', 'index.vue'),
         read('features', 'strategies', 'components', 'StrategyCatalogPanel.vue'),
         read('features', 'strategies', 'components', 'BacktestRunPanel.vue'),
         read('features', 'strategies', 'components', 'DeploymentPanel.vue'),

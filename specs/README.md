@@ -2,7 +2,7 @@
 
 Workflow: [`.agents/rules/docs-and-specs.md`](../.agents/rules/docs-and-specs.md). Numbers are shared
 with `Trading-bot-backend`, whose design of the same number is the source of truth for intent.
-**Next free number: 014.**
+**Next free number: 015.**
 
 | # | Title | Status | Frontend | Backend counterpart |
 |---|---|---|---|---|
@@ -20,3 +20,4 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 011 | Contextual Help, Tooltips & Interactive Tutorials UI | done | [design](011-contextual-help-ui/design.md), [plan](011-contextual-help-ui/plan.md) | `specs/011-contextual-help-and-tutorials/` |
 | 012 | History-to-Strategy Draft & Counterfactual Replay UI | draft | [design](012-history-strategy-draft-ui/design.md) | `specs/012-history-strategy-draft-and-replay/` |
 | 013 | Hybrid AI Strategies & Benchmark Suite UI | draft | [design](013-hybrid-ai-strategies-ui/design.md) | `specs/013-hybrid-ai-strategies-and-benchmarking/` |
+| 014 | Custom Strategy Builder UI | done | [design](014-strategy-builder-ui/design.md), [plan](014-strategy-builder-ui/plan.md) | `specs/014-strategy-builder/` |

@@ -90,7 +90,8 @@ describe('AppErrorBanner component & feature wiring', () => {
       ['features', 'auth', 'components', 'ForgotPasswordForm.vue'],
       ['features', 'auth', 'components', 'ResetPasswordForm.vue'],
       ['features', 'auth', 'components', 'VerifyEmailForm.vue'],
-      ['pages', 'strategies.vue'],
+      ['pages', 'strategies', 'index.vue'],
+      ['pages', 'strategies', 'builder.vue'],
       ['features', 'audit', 'components', 'AuditEventTable.vue'],
     ]
     for (const segments of wiredFiles) {
