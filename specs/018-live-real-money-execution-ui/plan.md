@@ -96,3 +96,10 @@
 - [ ] **Step 1:** Run `npx vitest run` (all tests green, 0 skipped).
 - [ ] **Step 2:** Run `npx nuxi typecheck` and `npm run build` (clean exit `0`).
 - [ ] **Step 3:** Verify zero `$fetch` / `useApiClient(` calls inside `.vue` files and update `specs/018-live-real-money-execution-ui/design.md` and `specs/README.md` status to `done` upon QA Go.
+
+## Rulings
+
+1. **Step Order Alignment (`LivePromotionModal.vue`):** Ordered as `1. Real Account & Symbol` -> `2. Live Mandate` -> `3. 8-Check Pre-Flight` -> `4. Legal Disclaimer` to mirror `BrokerDemoLaunchModal.vue` and the Task 2 delivery spec.
+2. **Legacy Spec `003` Compatibility (`MandateConfirmModal.vue`):** Retained `<MandateConfirmModal>` inside `DeploymentPanel.vue` for legacy `expected_trade_mode="demo"` flows while routing `MT5 DEMO -> LIVE REAL` promotion through `<LivePromotionModal>`.
+3. **Cross-Account Symbol Suggestion:** `suggestBrokerSymbol` checks both `canonicalSymbol` and the source demo `brokerSymbol` (e.g., `GOLD` -> `GOLD.pro`) before falling back to `canonicalSymbol`.
+4. **Defense-in-Depth on `allowMinLotFloorOverride`:** Hidden/disabled in `LivePromotionModal.vue` AND unconditionally forced to `false` inside `executionApi.promoteLive` whenever `expectedTradeMode === 'real'`.

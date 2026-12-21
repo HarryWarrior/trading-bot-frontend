@@ -106,6 +106,7 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
     if (dep === './DeploymentPositionsTable.vue') return { template: '<div />' }
     if (dep === './DeploymentParityCard.vue') return { template: '<div />' }
     if (dep === './MandateConfirmModal.vue') return { template: '<div />' }
+    if (dep === './LivePromotionModal.vue') return { template: '<div />' }
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub
     if (dep === './AppTooltip.vue') return { template: '<span />' }
