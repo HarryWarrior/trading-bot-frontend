@@ -1,6 +1,6 @@
 # 018 — Hardened Real-Money Live Execution, Cross-Account Promotion & Legal Disclaimer UI (design) *(Spec 016 Phase 2)*
 
-- **Status:** approved
+- **Status:** done
 - **Date:** 2026-12-21
 - **Backend (source of truth):** `Trading-bot-backend/specs/018-live-real-money-execution-and-disclaimer/design.md`
 - **Depends on:** [002](../002-mt5-connection-ui/design.md) (`mt5-bridge` connection & EA setup guide), [003](../003-strategies-ui/design.md) (`DeploymentPanel`, `MandateConfirmModal`, `HALT`), [009](../009-observability-ui/design.md) (`AppErrorBanner` with `requestId`), [010](../010-backtest-inspector-ui/design.md) (`RiskConfig`, `ExecutionGuards`), [011](../011-contextual-help-ui/design.md) (`AppHelpTooltip`, glossary), [016](../016-broker-demo-execution-ui/design.md) (`BrokerDemoLaunchModal`, `DeploymentPositionsTable`, `DeploymentParityCard`, EA v2.1 dual locks)
