@@ -364,23 +364,48 @@ describe('Spec 016 DeploymentDemoViews, EA v2.1 setup, and strict EN/ES parity',
     expect(wrapper.emitted('flatten')?.[0]).toEqual(['dep-demo'])
   })
 
-  it('Mt5BridgeSetupSteps documents EA v2.1 AllowDemoExecution = true and AllowRealAccountExecution = false (D4)', () => {
+  it('Mt5BridgeSetupSteps documents EA v2.1 AllowDemoExecution = true, AllowRealAccountExecution = false (D4), and real-account manual unlock guidance', () => {
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { apiBaseUrl: '' } }))
     const wrapper = mount(Mt5BridgeSetupSteps, {
       global: { stubs: globalStubs },
     })
     expect(wrapper.text()).toContain('AllowDemoExecution')
     expect(wrapper.text()).toContain('AllowRealAccountExecution')
+    expect(wrapper.find('[data-testid="ea-real-unlock-note"]').exists()).toBe(true)
+    expect(wrapper.find('[data-topic="allow_real_execution"]').exists()).toBe(true)
     vi.unstubAllGlobals()
   })
 
-  it('maintains strict EN/ES key parity across strategiesMessages and mt5Messages', () => {
+  it('maintains strict EN/ES key parity across strategiesMessages and mt5Messages including Spec 018 keys', () => {
     const stratEn = Object.keys(strategiesMessages.en).sort()
     const stratEs = Object.keys(strategiesMessages.es).sort()
     expect(stratEn).toEqual(stratEs)
     for (const k of stratEn) {
       expect((strategiesMessages.en as Record<string, string>)[k].trim().length, `strategies.en:${k}`).toBeGreaterThan(0)
       expect((strategiesMessages.es as Record<string, string>)[k].trim().length, `strategies.es:${k}`).toBeGreaterThan(0)
+    }
+
+    const requiredSpec018Keys = [
+      'strategies.execution.manual_resume_title',
+      'strategies.execution.manual_resume_desc',
+      'strategies.execution.resume_live_btn',
+      'strategies.execution.promoted_from_demo',
+      'strategies.execution.disclaimer_badge',
+      'strategies.execution.max_consecutive_losses_label',
+      'strategies.parity.unpriced_closures_label',
+      'strategies.parity.unpriced_closures_hint',
+      'strategies.live_wizard.title',
+      'strategies.live_wizard.authorize_btn',
+      'strategies.live_wizard.disclaimer_mismatch_banner',
+      'strategies.live_wizard.min_lot_override_forbidden',
+      'strategies.errors.RISK_DISCLAIMER_REQUIRED',
+      'strategies.errors.DISCLAIMER_VERSION_MISMATCH',
+      'strategies.errors.LIVE_PREFLIGHT_FAILED',
+      'strategies.errors.MANUAL_RESUME_REQUIRED',
+    ]
+    for (const k of requiredSpec018Keys) {
+      expect((strategiesMessages.en as Record<string, string>)[k], `missing en:${k}`).toBeTruthy()
+      expect((strategiesMessages.es as Record<string, string>)[k], `missing es:${k}`).toBeTruthy()
     }
 
     const mt5En = Object.keys(mt5Messages.en).sort()
@@ -390,5 +415,7 @@ describe('Spec 016 DeploymentDemoViews, EA v2.1 setup, and strict EN/ES parity',
       expect((mt5Messages.en as Record<string, string>)[k].trim().length, `mt5.en:${k}`).toBeGreaterThan(0)
       expect((mt5Messages.es as Record<string, string>)[k].trim().length, `mt5.es:${k}`).toBeGreaterThan(0)
     }
+    expect((mt5Messages.en as Record<string, string>)['mt5b.setup.step_real_unlock_note']).toBeTruthy()
+    expect((mt5Messages.es as Record<string, string>)['mt5b.setup.step_real_unlock_note']).toBeTruthy()
   })
 })
