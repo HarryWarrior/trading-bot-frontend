@@ -583,8 +583,62 @@ export interface ParityDriftReport {
   baselineBacktestRunId: string | null
   status: ParityDriftStatus
   sufficientSample: boolean
+  unpricedClosuresCount: number
   baseline: ParityMetricsSnapshot | null
   actual: ParityMetricsSnapshot | null
+}
+
+export interface PendingSettlement {
+  positionTicket: number
+  initialSl: number | null
+  initialRiskDist: number | null
+  entryPrice: number
+  volumeLots: number
+  tickValue: number | null
+}
+
+export interface LiveDisclaimerClause {
+  key: string
+  labelEn: string
+  labelEs: string
+}
+
+export interface LiveRiskDisclaimer {
+  version: string
+  sha256: string
+  titleEn: string
+  titleEs: string
+  bodyEn: string
+  bodyEs: string
+  requiredClauses: LiveDisclaimerClause[]
+}
+
+export interface LiveDisclaimerAcceptanceInput {
+  disclaimerVersion: string
+  disclaimerSha256: string
+  acceptedClauses: string[]
+  acknowledgedAccountRef: string
+}
+
+export type LivePreflightCheckKey =
+  | 'ea_heartbeat_fresh'
+  | 'trade_mode_is_real'
+  | 'ea_real_execution_unlocked'
+  | 'broker_symbol_verified'
+  | 'warmup_bars_ready'
+  | 'promotion_readiness_passed'
+  | 'demo_gate_and_parity_passed'
+  | 'kill_switch_clear'
+
+export interface LivePreflightReport {
+  deploymentId: string
+  targetAccountRef: string
+  targetBrokerSymbol: string
+  ready: boolean
+  requiredWarmupBars: number
+  availableBars: number
+  blockingReasons: string[]
+  checks: PreflightCheck[]
 }
 
 export interface Deployment {
@@ -600,10 +654,16 @@ export interface Deployment {
   brokerSymbol?: string
   timeframe: string
   accountRef: string
+  sourceDemoAccountRef?: string | null
   mode: DeploymentMode
   status: string
   magicNumber?: number | null
   baselineBacktestRunId?: string | null
+  requiresManualResume?: boolean
+  liveDisclaimerVersion?: string | null
+  liveDisclaimerAcceptedAt?: string | null
+  liveMaxConsecutiveLosses?: number | null
+  pendingSettlements?: PendingSettlement[]
   riskConfig?: RiskConfig | null
   executionGuards?: ExecutionGuards | null
   requiredWarmupBars?: number
@@ -687,6 +747,11 @@ export interface PromoteLiveInput {
   allowedSymbols: string[]
   expiresAt: string
   consentPhrase: string
+  targetAccountRef?: string
+  targetBrokerSymbol?: string
+  maxConsecutiveLosses?: number
+  allowMinLotFloorOverride?: boolean
+  disclaimerAcceptance?: LiveDisclaimerAcceptanceInput | null
 }
 
 export interface LiveQuoteTick {
