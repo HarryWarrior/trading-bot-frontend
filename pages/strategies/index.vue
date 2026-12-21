@@ -131,6 +131,7 @@
       :loading-live-disclaimer="loadingLiveDisclaimer"
       :syncing-preflight-id="syncingPreflightId"
       :disclaimer-version-mismatch="disclaimerVersionMismatch"
+      :kill-switch-active="killSwitchActive"
       @create-deployment="createDeployment"
       @start-paper="startPaper"
       @pause="pauseDeployment"
@@ -184,6 +185,7 @@ import {
   downloadJsonFile,
   serializeStrategyConfigExport,
   strategyErrorKey,
+  useKillSwitch,
   useQuoteStream,
   useStrategies,
 } from '~/features/strategies'
@@ -285,6 +287,7 @@ const {
 } = useStrategies()
 
 const { accounts: bridgeAccounts, loadAccounts: loadBridgeAccounts } = useMt5Bridge()
+const { active: killSwitchActive } = useKillSwitch()
 
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
 

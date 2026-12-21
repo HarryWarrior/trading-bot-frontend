@@ -26,6 +26,16 @@
       </div>
     </div>
 
+    <div
+      v-if="parity && parity.unpricedClosuresCount > 0"
+      data-testid="parity-unpriced-closures-warning"
+      class="rounded-lg border border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
+    >
+      {{ t('strategies.parity.unpriced_closures_label') }}:
+      <span class="font-mono font-semibold">{{ parity.unpricedClosuresCount }}</span>
+      — {{ t('strategies.parity.unpriced_closures_hint') }}
+    </div>
+
     <div v-if="parity" class="overflow-x-auto">
       <table class="min-w-full text-xs">
         <thead class="text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">

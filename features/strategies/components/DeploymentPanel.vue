@@ -71,6 +71,30 @@
           {{ t('strategies.execution.mismatch_banner') }}
         </div>
 
+        <div
+          v-if="dep.mode === 'live' && dep.requiresManualResume"
+          :data-testid="`manual-resume-banner-${dep.id}`"
+          class="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-100 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5 font-semibold">
+              <span>{{ t('strategies.execution.manual_resume_title') }}</span>
+              <AppHelpTooltip v-bind="getTooltipProps('no_auto_resume')" @learn-more="openGlossary" />
+            </div>
+            <p>{{ t('strategies.execution.manual_resume_desc') }}</p>
+          </div>
+          <AppButton
+            size="sm"
+            variant="danger"
+            :data-testid="`resume-live-${dep.id}`"
+            :loading="runningAction"
+            :disabled="killSwitchActive"
+            @click="$emit('resume-live', dep.id)"
+          >
+            {{ t('strategies.execution.resume_live_btn') }}
+          </AppButton>
+        </div>
+
         <StrategyPipelineStepper
           compact
           :strategy-id="dep.strategyId"
@@ -95,8 +119,28 @@
                 · {{ t('strategies.execution.magic_number') }} {{ dep.magicNumber }}
                 <AppHelpTooltip v-bind="getTooltipProps('magic_number')" @learn-more="openGlossary" />
               </span>
-              <span v-if="dep.mode === 'broker_demo'" class="font-mono text-emerald-700 dark:text-emerald-300">
+              <span v-if="dep.mode === 'broker_demo' || dep.mode === 'live'" class="font-mono text-emerald-700 dark:text-emerald-300">
                 · {{ formatRunnerSummary(dep) }}
+              </span>
+            </div>
+            <div
+              v-if="dep.mode === 'live'"
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-zinc-600 dark:text-zinc-300 pt-0.5"
+            >
+              <span
+                v-if="dep.sourceDemoAccountRef"
+                :data-testid="`live-lineage-${dep.id}`"
+                class="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5"
+              >
+                {{ t('strategies.execution.promoted_from_demo') }}: {{ dep.sourceDemoAccountRef }} → {{ dep.accountRef }}
+              </span>
+              <span v-if="dep.liveDisclaimerVersion" class="inline-flex items-center gap-1">
+                {{ t('strategies.execution.disclaimer_badge') }}: {{ dep.liveDisclaimerVersion }}
+                <span v-if="dep.liveDisclaimerAcceptedAt">({{ formatRunExecutionTime(dep.liveDisclaimerAcceptedAt) }})</span>
+                <AppHelpTooltip v-bind="getTooltipProps('live_risk_disclaimer')" @learn-more="openGlossary" />
+              </span>
+              <span v-if="dep.liveMaxConsecutiveLosses !== null && dep.liveMaxConsecutiveLosses !== undefined">
+                {{ t('strategies.execution.max_consecutive_losses_label') }}: {{ dep.liveMaxConsecutiveLosses }}
               </span>
             </div>
             <p v-if="dep.runnerError" class="text-xs text-rose-600 dark:text-rose-400 font-mono">
@@ -195,12 +239,12 @@
         </p>
 
         <DeploymentPositionsTable
-          v-if="dep.mode === 'broker_demo' || dep.openPositions.length > 0 || (dep.positionStates?.length ?? 0) > 0"
+          v-if="dep.mode === 'broker_demo' || dep.mode === 'live' || dep.openPositions.length > 0 || (dep.positionStates?.length ?? 0) > 0"
           :deployment="dep"
         />
 
         <DeploymentParityCard
-          v-if="dep.mode === 'broker_demo'"
+          v-if="dep.mode === 'broker_demo' || dep.mode === 'live'"
           :parity="parityByDeployment[dep.id] ?? null"
           :loading="loadingParityId === dep.id"
           @refresh="$emit('load-parity', dep.id)"
@@ -266,7 +310,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { BridgeAccount, BridgeSymbolSpec } from '~/features/mt5-connection'
-import { deploymentStatusVariant, formatBarCloseCountdown } from '../composables/strategyView'
+import { deploymentStatusVariant, formatBarCloseCountdown, formatRunExecutionTime } from '../composables/strategyView'
 import { isPromotionEligible } from '../stores/strategies'
 import MandateConfirmModal from './MandateConfirmModal.vue'
 import LivePromotionModal from './LivePromotionModal.vue'
@@ -310,6 +354,7 @@ const props = withDefaults(defineProps<{
   loadingLiveDisclaimer?: boolean
   syncingPreflightId?: string | null
   disclaimerVersionMismatch?: boolean
+  killSwitchActive?: boolean
 }>(), {
   promotionReadinessByVersion: () => ({}),
   checkingPromotionVersionId: null,
@@ -324,6 +369,7 @@ const props = withDefaults(defineProps<{
   loadingLiveDisclaimer: false,
   syncingPreflightId: null,
   disclaimerVersionMismatch: false,
+  killSwitchActive: false,
 })
 
 const emit = defineEmits<{
@@ -439,7 +485,7 @@ const modeBadgeLabel = (mode: DeploymentMode): string => {
 }
 
 const formatRunnerSummary = (dep: Deployment): string => {
-  if (dep.status === 'demo_running') {
+  if (dep.status === 'demo_running' || dep.status === 'live_running') {
     return `${t('strategies.execution.runner_running')} · ${t('strategies.execution.runner_next_close')} ${dep.timeframe} ${formatBarCloseCountdown(dep.timeframe, nowMs.value)}`
   }
   if (dep.status === 'reconciling') return t('strategies.execution.runner_reconciling')
