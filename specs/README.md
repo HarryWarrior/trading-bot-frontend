@@ -2,7 +2,7 @@
 
 Workflow: [`.agents/rules/docs-and-specs.md`](../.agents/rules/docs-and-specs.md). Numbers are shared
 with `Trading-bot-backend`, whose design of the same number is the source of truth for intent.
-**Next free number: 015.**
+**Next free number: 018.**
 
 | # | Title | Status | Frontend | Backend counterpart |
 |---|---|---|---|---|
@@ -21,4 +21,6 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 012 | History-to-Strategy Draft & Counterfactual Replay UI | draft | [design](012-history-strategy-draft-ui/design.md) | `specs/012-history-strategy-draft-and-replay/` |
 | 013 | Hybrid AI Strategies & Benchmark Suite UI | draft | [design](013-hybrid-ai-strategies-ui/design.md) | `specs/013-hybrid-ai-strategies-and-benchmarking/` |
 | 014 | Custom Strategy Builder UI | done | [design](014-strategy-builder-ui/design.md), [plan](014-strategy-builder-ui/plan.md) | `specs/014-strategy-builder/` |
+| 015 | Guided Autonomous Strategy Discovery UI | draft | [design](015-guided-strategy-discovery-ui/design.md) | `specs/015-guided-strategy-discovery-agent/` |
 | 016 | Universal Strategy-to-Broker-Demo Execution & Drift Monitor UI | done | [design](016-broker-demo-execution-ui/design.md), [plan](016-broker-demo-execution-ui/plan.md) | `specs/016-broker-demo-execution-and-parity/` |
+| 017 | Autonomous Strategy Self-Exploration & Continuous Improvement UI | draft | [design](017-continuous-strategy-evolution-ui/design.md) | `specs/017-continuous-strategy-evolution/` |
