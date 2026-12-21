@@ -2,7 +2,7 @@
 
 Workflow: [`.agents/rules/docs-and-specs.md`](../.agents/rules/docs-and-specs.md). Numbers are shared
 with `Trading-bot-backend`, whose design of the same number is the source of truth for intent.
-**Next free number: 018.**
+**Next free number: 019.**
 
 | # | Title | Status | Frontend | Backend counterpart |
 |---|---|---|---|---|
@@ -24,3 +24,4 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 015 | Guided Autonomous Strategy Discovery UI | draft | [design](015-guided-strategy-discovery-ui/design.md) | `specs/015-guided-strategy-discovery-agent/` |
 | 016 | Universal Strategy-to-Broker-Demo Execution & Drift Monitor UI | done | [design](016-broker-demo-execution-ui/design.md), [plan](016-broker-demo-execution-ui/plan.md) | `specs/016-broker-demo-execution-and-parity/` |
 | 017 | Autonomous Strategy Self-Exploration & Continuous Improvement UI | draft | [design](017-continuous-strategy-evolution-ui/design.md) | `specs/017-continuous-strategy-evolution/` |
+| 018 | Hardened Real-Money Live Execution, Cross-Account Promotion & Legal Disclaimer UI | done | [design](018-live-real-money-execution-ui/design.md), [plan](018-live-real-money-execution-ui/plan.md) | `specs/018-live-real-money-execution-and-disclaimer/` |

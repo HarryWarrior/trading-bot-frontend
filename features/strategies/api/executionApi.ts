@@ -11,10 +11,13 @@ import type {
   ExecutionEvent,
   FlattenResult,
   KillSwitchStatus,
+  LivePreflightReport,
+  LiveRiskDisclaimer,
   PageResult,
   ParityDriftReport,
   ParityDriftStatus,
   ParityMetricsSnapshot,
+  PendingSettlement,
   PositionManagementState,
   PreflightReport,
   PreflightSyncResult,
@@ -84,6 +87,36 @@ interface PreflightReportDto {
   checks?: PreflightCheckDto[] | Record<string, PreflightCheckDto>
 }
 
+interface LivePreflightReportDto extends PreflightReportDto {
+  target_account_ref?: string | null
+  target_broker_symbol?: string | null
+}
+
+interface LiveDisclaimerClauseDto {
+  key: string
+  label_en: string
+  label_es: string
+}
+
+interface LiveRiskDisclaimerDto {
+  version: string
+  sha256: string
+  title_en: string
+  title_es: string
+  body_en: string
+  body_es: string
+  required_clauses?: LiveDisclaimerClauseDto[]
+}
+
+interface PendingSettlementDto {
+  position_ticket: number
+  initial_sl?: number | null
+  initial_risk_dist?: number | null
+  entry_price: number
+  volume_lots: number
+  tick_value?: number | null
+}
+
 interface PreflightSyncJobDto {
   command_id: string
   broker_command_id: string
@@ -119,6 +152,7 @@ interface ParityDriftReportDto {
   baseline_backtest_run_id: string | null
   status: string
   sufficient_sample: boolean
+  unpriced_closures_count?: number | null
   baseline: ParityMetricsSnapshotDto | null
   actual: ParityMetricsSnapshotDto | null
 }
@@ -136,10 +170,16 @@ interface DeploymentDto {
   broker_symbol?: string | null
   timeframe: string
   account_ref: string
+  source_demo_account_ref?: string | null
   mode: string
   status: string
   magic_number?: number | null
   baseline_backtest_run_id?: string | null
+  requires_manual_resume?: boolean | null
+  live_disclaimer_version?: string | null
+  live_disclaimer_accepted_at?: string | null
+  live_max_consecutive_losses?: number | null
+  pending_settlements?: PendingSettlementDto[] | null
   risk_config?: RiskConfigDto | null
   execution_guards?: ExecutionGuardsDto | null
   required_warmup_bars?: number | null
@@ -252,35 +292,74 @@ const toPositionManagementState = (dto: PositionManagementStateDto): PositionMan
 const FRIENDLY_PREFLIGHT_LABELS: Record<string, string> = {
   ea_heartbeat_fresh: 'EA Heartbeat Fresh',
   trade_mode_is_demo: 'MT5 Trade Mode = DEMO',
+  trade_mode_is_real: 'MT5 Trade Mode = REAL',
   order_execution_enabled: 'EA Order Execution Enabled',
+  ea_real_execution_unlocked: 'EA Real Execution Unlocked',
   broker_symbol_verified: 'Broker Symbol Verified',
   warmup_bars_ready: 'Warmup Candles Ready',
   promotion_readiness_passed: 'Spec 010 Promotion Readiness',
+  demo_gate_and_parity_passed: 'Demo Gate & Parity Passed',
   kill_switch_clear: 'Kill Switch Clear',
 }
 
-export const toPreflightReport = (dto: PreflightReportDto): PreflightReport => {
-  const rawChecks: PreflightCheckDto[] = Array.isArray(dto.checks)
-    ? dto.checks
-    : Object.entries(dto.checks ?? {}).map(([k, v]) => ({
+const normalizePreflightChecks = (checks: PreflightCheckDto[] | Record<string, PreflightCheckDto> | undefined) => {
+  const rawChecks: PreflightCheckDto[] = Array.isArray(checks)
+    ? checks
+    : Object.entries(checks ?? {}).map(([k, v]) => ({
         ...v,
         key: v?.key || k,
       }))
 
-  return {
-    deploymentId: dto.deployment_id,
-    ready: Boolean(dto.ready),
-    requiredWarmupBars: dto.required_warmup_bars ?? 0,
-    availableBars: dto.available_bars ?? 0,
-    blockingReasons: [...(dto.blocking_reasons ?? [])],
-    checks: rawChecks.map((c) => ({
-      key: c.key,
-      label: c.label ?? FRIENDLY_PREFLIGHT_LABELS[c.key] ?? c.key,
-      passed: Boolean(c.passed),
-      detail: c.detail ?? c.reason ?? '',
-    })),
-  }
+  return rawChecks.map((c) => ({
+    key: c.key,
+    label: c.label ?? FRIENDLY_PREFLIGHT_LABELS[c.key] ?? c.key,
+    passed: Boolean(c.passed),
+    detail: c.detail ?? c.reason ?? '',
+  }))
 }
+
+export const toPreflightReport = (dto: PreflightReportDto): PreflightReport => ({
+  deploymentId: dto.deployment_id,
+  ready: Boolean(dto.ready),
+  requiredWarmupBars: dto.required_warmup_bars ?? 0,
+  availableBars: dto.available_bars ?? 0,
+  blockingReasons: [...(dto.blocking_reasons ?? [])],
+  checks: normalizePreflightChecks(dto.checks),
+})
+
+export const toLivePreflightReport = (dto: LivePreflightReportDto): LivePreflightReport => ({
+  deploymentId: dto.deployment_id,
+  targetAccountRef: dto.target_account_ref ?? '',
+  targetBrokerSymbol: dto.target_broker_symbol ?? '',
+  ready: Boolean(dto.ready),
+  requiredWarmupBars: dto.required_warmup_bars ?? 0,
+  availableBars: dto.available_bars ?? 0,
+  blockingReasons: [...(dto.blocking_reasons ?? [])],
+  checks: normalizePreflightChecks(dto.checks),
+})
+
+export const toLiveRiskDisclaimer = (dto: LiveRiskDisclaimerDto): LiveRiskDisclaimer => ({
+  version: dto.version,
+  sha256: dto.sha256,
+  titleEn: dto.title_en,
+  titleEs: dto.title_es,
+  bodyEn: dto.body_en,
+  bodyEs: dto.body_es,
+  requiredClauses: (dto.required_clauses ?? []).map((c) => ({
+    key: c.key,
+    labelEn: c.label_en,
+    labelEs: c.label_es,
+  })),
+})
+
+const toPendingSettlement = (dto: PendingSettlementDto): PendingSettlement => ({
+  positionTicket: dto.position_ticket,
+  initialSl: dto.initial_sl ?? null,
+  initialRiskDist: dto.initial_risk_dist ?? null,
+  entryPrice: dto.entry_price,
+  volumeLots: dto.volume_lots,
+  tickValue: dto.tick_value ?? null,
+})
 
 const toParityDriftStatus = (val: string | null | undefined): ParityDriftStatus => {
   if (val === 'mild_drift' || val === 'high_drift') return val
@@ -308,6 +387,7 @@ export const toParityDriftReport = (dto: ParityDriftReportDto): ParityDriftRepor
   baselineBacktestRunId: dto.baseline_backtest_run_id ?? null,
   status: toParityDriftStatus(dto.status),
   sufficientSample: Boolean(dto.sufficient_sample),
+  unpricedClosuresCount: dto.unpriced_closures_count ?? 0,
   baseline: toParitySnapshot(dto.baseline),
   actual: toParitySnapshot(dto.actual),
 })
@@ -325,10 +405,16 @@ export const toDeployment = (dto: DeploymentDto): Deployment => ({
   brokerSymbol: dto.broker_symbol ?? dto.symbol,
   timeframe: dto.timeframe,
   accountRef: dto.account_ref,
+  sourceDemoAccountRef: dto.source_demo_account_ref ?? null,
   mode: toDeploymentMode(dto.mode),
   status: dto.status,
   magicNumber: dto.magic_number ?? null,
   baselineBacktestRunId: dto.baseline_backtest_run_id ?? null,
+  requiresManualResume: Boolean(dto.requires_manual_resume),
+  liveDisclaimerVersion: dto.live_disclaimer_version ?? null,
+  liveDisclaimerAcceptedAt: dto.live_disclaimer_accepted_at ?? null,
+  liveMaxConsecutiveLosses: dto.live_max_consecutive_losses ?? null,
+  pendingSettlements: (dto.pending_settlements ?? []).map(toPendingSettlement),
   riskConfig: dto.risk_config ? toRiskConfig(dto.risk_config) : null,
   executionGuards: dto.execution_guards ? toExecutionGuards(dto.execution_guards) : null,
   requiredWarmupBars: dto.required_warmup_bars ?? 0,
@@ -567,18 +653,65 @@ export const executionApi = {
     }
   },
 
+  async getLiveDisclaimer(): Promise<LiveRiskDisclaimer> {
+    const data = await useApiClient().get<LiveRiskDisclaimerDto>(`${base}/live-disclaimer`)
+    return toLiveRiskDisclaimer(data)
+  },
+
+  async getLivePreflight(
+    deploymentId: string,
+    targetAccountRef?: string,
+    targetBrokerSymbol?: string,
+  ): Promise<LivePreflightReport> {
+    const query: Record<string, string> = {}
+    if (targetAccountRef && targetAccountRef.trim()) query.target_account_ref = targetAccountRef.trim()
+    if (targetBrokerSymbol && targetBrokerSymbol.trim()) query.target_broker_symbol = targetBrokerSymbol.trim()
+    const data = await useApiClient().get<LivePreflightReportDto>(
+      `${base}/deployments/${enc(deploymentId)}/live-preflight`,
+      Object.keys(query).length > 0 ? query : undefined,
+    )
+    return toLivePreflightReport(data)
+  },
+
   async promoteLive(deploymentId: string, mandate: PromoteLiveInput): Promise<Deployment> {
+    const body: Record<string, unknown> = {
+      expected_trade_mode: mandate.expectedTradeMode,
+      max_daily_loss_usd: mandate.maxDailyLossUsd,
+      max_position_lots: mandate.maxPositionLots,
+      max_open_positions: mandate.maxOpenPositions,
+      allowed_symbols: mandate.allowedSymbols,
+      expires_at: mandate.expiresAt,
+      consent_phrase: mandate.consentPhrase,
+    }
+    if (mandate.targetAccountRef !== undefined) body.target_account_ref = mandate.targetAccountRef
+    if (mandate.targetBrokerSymbol !== undefined) body.target_broker_symbol = mandate.targetBrokerSymbol
+    if (mandate.maxConsecutiveLosses !== undefined) body.max_consecutive_losses = mandate.maxConsecutiveLosses
+    if (mandate.expectedTradeMode === 'real') {
+      // Backend P0 safety rule: real accounts strictly forbid min-lot floor overrides.
+      body.allow_min_lot_floor_override = false
+    } else if (mandate.allowMinLotFloorOverride !== undefined) {
+      body.allow_min_lot_floor_override = mandate.allowMinLotFloorOverride
+    }
+    if (mandate.disclaimerAcceptance !== undefined) {
+      body.disclaimer_acceptance = mandate.disclaimerAcceptance
+        ? {
+            disclaimer_version: mandate.disclaimerAcceptance.disclaimerVersion,
+            disclaimer_sha256: mandate.disclaimerAcceptance.disclaimerSha256,
+            accepted_clauses: [...mandate.disclaimerAcceptance.acceptedClauses],
+            acknowledged_account_ref: mandate.disclaimerAcceptance.acknowledgedAccountRef,
+          }
+        : null
+    }
     const data = await useApiClient().post<{ deployment: DeploymentDto }>(
       `${base}/deployments/${enc(deploymentId)}/promote-live`,
-      {
-        expected_trade_mode: mandate.expectedTradeMode,
-        max_daily_loss_usd: mandate.maxDailyLossUsd,
-        max_position_lots: mandate.maxPositionLots,
-        max_open_positions: mandate.maxOpenPositions,
-        allowed_symbols: mandate.allowedSymbols,
-        expires_at: mandate.expiresAt,
-        consent_phrase: mandate.consentPhrase,
-      },
+      body,
+    )
+    return toDeployment(data.deployment)
+  },
+
+  async resumeLive(deploymentId: string): Promise<Deployment> {
+    const data = await useApiClient().post<{ deployment: DeploymentDto }>(
+      `${base}/deployments/${enc(deploymentId)}/resume-live`,
     )
     return toDeployment(data.deployment)
   },

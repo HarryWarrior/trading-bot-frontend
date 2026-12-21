@@ -1256,6 +1256,66 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
       es: 'Una alerta de fuga horaria cita los tickets cerrados específicos y el neto acumulado de esa hora.',
     },
   },
+  {
+    id: 'live_risk_disclaimer',
+    category: 'strategies',
+    title: {
+      en: 'Immutable Live Risk Disclaimer',
+      es: 'Divulgación Legal de Riesgo Inmutable (Live)',
+    },
+    summary: {
+      en: 'A versioned, SHA-256-hashed bilingual legal risk disclosure served by the backend that must be acknowledged before promoting a bot to real money.',
+      es: 'Una divulgación legal bilingüe versionada y firmada con SHA-256 servida por el backend que debe aceptarse antes de promover un bot a dinero real.',
+    },
+    whyItMatters: {
+      en: 'Creates an immutable audit record proving exact terms, risk clauses, and target real account acknowledged at promotion time. If the version changes, acceptance is invalidated until re-confirmed.',
+      es: 'Crea un registro de auditoría inmutable que prueba los términos exactos, cláusulas de riesgo y cuenta real aceptados al promover. Si la versión cambia, se exige nueva confirmación.',
+    },
+    example: {
+      en: 'Promoting to 111@Broker-Real requires checking all 4 clauses for version 2026-12-v1 and typing LIVE 111@Broker-Real.',
+      es: 'Promover a 111@Broker-Real exige marcar las 4 cláusulas de la versión 2026-12-v1 y escribir LIVE 111@Broker-Real.',
+    },
+  },
+  {
+    id: 'allow_real_execution',
+    category: 'mt5',
+    title: {
+      en: 'EA Real Execution Unlock (AllowRealAccountExecution)',
+      es: 'Desbloqueo de Ejecución Real en EA (AllowRealAccountExecution)',
+    },
+    summary: {
+      en: 'A terminal-side safety toggle inside TradingJournalBridge.mq5 v2.1 that stays false by default so real-money accounts cannot receive automated orders accidentally.',
+      es: 'Un interruptor local de seguridad en TradingJournalBridge.mq5 v2.1 que permanece en false por defecto para evitar que cuentas reales reciban órdenes automáticas por error.',
+    },
+    whyItMatters: {
+      en: 'Provides hardware-level defense in depth: even a valid Live promotion cannot execute on a real MT5 account unless you deliberately unlock that specific terminal.',
+      es: 'Aporta defensa en profundidad en el propio terminal: ni siquiera una promoción Live válida puede operar en real si no desbloqueas explícitamente esa terminal.',
+    },
+    example: {
+      en: 'Keep Demo terminals at AllowDemoExecution = true / AllowRealAccountExecution = false, and flip AllowRealAccountExecution = true only on your dedicated real terminal.',
+      es: 'Mantén terminales Demo con AllowDemoExecution = true / AllowRealAccountExecution = false y activa AllowRealAccountExecution = true solo en tu terminal real dedicada.',
+    },
+  },
+  {
+    id: 'no_auto_resume',
+    category: 'strategies',
+    title: {
+      en: 'No-Auto-Resume Safety Policy',
+      es: 'Política de Seguridad Sin Auto-Reanudación',
+    },
+    summary: {
+      en: 'Fail-closed execution rule for LIVE REAL bots: any loss breach, mandate expiry, mode mismatch, timeout, or sibling disarm pauses the bot permanently until a human resumes it.',
+      es: 'Regla fail-closed para bots LIVE REAL: cualquier brecha de pérdida, vencimiento de mandato, discrepancia de modo, timeout o desarme de cuenta pausa el bot hasta que una persona lo reanude.',
+    },
+    whyItMatters: {
+      en: 'Prevents runaway losses during volatile markets, broker outages, or misconfigured terminals by forbidding unattended cooldown restarts on real capital.',
+      es: 'Evita pérdidas descontroladas ante volatilidad extrema, fallos del broker o terminales mal configurados al prohibir reinicios automáticos sin supervisión en dinero real.',
+    },
+    example: {
+      en: 'After hitting maxDailyLossUsd or a sibling bot disarming 111@Broker-Real, the card shows requiresManualResume and requires clicking Resume Live.',
+      es: 'Tras alcanzar maxDailyLossUsd o que otro bot desarme 111@Broker-Real, la tarjeta muestra el aviso y exige pulsar Reanudar Live manualmente.',
+    },
+  },
 ]
 
 export const HELP_TOPIC_IDS: readonly HelpTopicId[] = HELP_TOPICS.map((t) => t.id)

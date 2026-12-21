@@ -23,6 +23,8 @@ import type {
   ExecutionEvent,
   ExecutionGuards,
   FlattenResult,
+  LivePreflightReport,
+  LiveRiskDisclaimer,
   PageMeta,
   PageResult,
   ParityDriftReport,
@@ -93,9 +95,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const lastMismatches = ref<BookMismatch[]>([])
   const capabilities = ref<BrokerCapabilities | null>(null)
   const preflightByDeployment = ref<Record<string, PreflightReport>>({})
+  const livePreflightByDeployment = ref<Record<string, LivePreflightReport>>({})
+  const liveDisclaimer = ref<LiveRiskDisclaimer | null>(null)
   const parityByDeployment = ref<Record<string, ParityDriftReport>>({})
   const bridgeSymbolsByAccount = ref<Record<string, BridgeSymbolSpec[]>>({})
   const loadingPreflightId = ref<string | null>(null)
+  const loadingLivePreflightId = ref<string | null>(null)
+  const loadingLiveDisclaimer = ref(false)
   const syncingPreflightId = ref<string | null>(null)
   const loadingParityId = ref<string | null>(null)
   const loadingBridgeSymbolsAccount = ref<string | null>(null)
@@ -653,9 +659,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastMismatches.value = []
     capabilities.value = null
     preflightByDeployment.value = {}
+    livePreflightByDeployment.value = {}
+    liveDisclaimer.value = null
     parityByDeployment.value = {}
     bridgeSymbolsByAccount.value = {}
     loadingPreflightId.value = null
+    loadingLivePreflightId.value = null
+    loadingLiveDisclaimer.value = false
     syncingPreflightId.value = null
     loadingParityId.value = null
     loadingBridgeSymbolsAccount.value = null
@@ -866,11 +876,63 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const loadLiveDisclaimer = async (): Promise<LiveRiskDisclaimer | null> => {
+    loadingLiveDisclaimer.value = true
+    clearError()
+    try {
+      const disclaimer = await executionApi.getLiveDisclaimer()
+      liveDisclaimer.value = disclaimer
+      return disclaimer
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      loadingLiveDisclaimer.value = false
+    }
+  }
+
+  const loadLivePreflight = async (
+    deploymentId: string,
+    targetAccountRef?: string,
+    targetBrokerSymbol?: string,
+  ): Promise<LivePreflightReport | null> => {
+    loadingLivePreflightId.value = deploymentId
+    clearError()
+    try {
+      const report = await executionApi.getLivePreflight(deploymentId, targetAccountRef, targetBrokerSymbol)
+      livePreflightByDeployment.value = {
+        ...livePreflightByDeployment.value,
+        [deploymentId]: report,
+      }
+      return report
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      loadingLivePreflightId.value = null
+    }
+  }
+
   const promoteLive = async (id: string, mandate: PromoteLiveInput) => {
     runningAction.value = true
     clearError()
     try {
       const dep = await executionApi.promoteLive(id, mandate)
+      replaceDeployment(dep)
+      return dep
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const resumeLive = async (id: string): Promise<Deployment | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const dep = await executionApi.resumeLive(id)
       replaceDeployment(dep)
       return dep
     } catch (err) {
@@ -981,9 +1043,13 @@ export const useStrategiesStore = defineStore('strategies', () => {
     lastMismatches,
     capabilities,
     preflightByDeployment,
+    livePreflightByDeployment,
+    liveDisclaimer,
     parityByDeployment,
     bridgeSymbolsByAccount,
     loadingPreflightId,
+    loadingLivePreflightId,
+    loadingLiveDisclaimer,
     syncingPreflightId,
     loadingParityId,
     loadingBridgeSymbolsAccount,
@@ -1028,7 +1094,10 @@ export const useStrategiesStore = defineStore('strategies', () => {
     pauseDeployment,
     stepDeployment,
     reconcileDeployment,
+    loadLiveDisclaimer,
+    loadLivePreflight,
     promoteLive,
+    resumeLive,
     loadEvents,
     checkPromotionReadiness,
     exportStrategyConfig,

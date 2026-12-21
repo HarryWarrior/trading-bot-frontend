@@ -122,13 +122,29 @@
       :checking-promotion-version-id="checkingPromotionVersionId"
       :parity-by-deployment="parityByDeployment"
       :loading-parity-id="loadingParityId"
+      :bridge-accounts="bridgeAccounts"
+      :bridge-symbols-by-account="bridgeSymbolsByAccount"
+      :live-preflight-by-deployment="livePreflightByDeployment"
+      :live-disclaimer="liveDisclaimer"
+      :loading-symbols="loadingBridgeSymbolsAccount !== null"
+      :loading-live-preflight-id="loadingLivePreflightId"
+      :loading-live-disclaimer="loadingLiveDisclaimer"
+      :syncing-preflight-id="syncingPreflightId"
+      :disclaimer-version-mismatch="disclaimerVersionMismatch"
+      :kill-switch-active="killSwitchActive"
       @create-deployment="createDeployment"
       @start-paper="startPaper"
       @pause="pauseDeployment"
       @step="stepDeployment"
       @reconcile="reconcileDeployment"
       @flatten="flattenDeployment"
+      @resume-live="resumeLive"
       @load-parity="loadParityDrift"
+      @load-bridge-accounts="loadBridgeAccounts"
+      @load-account-symbols="loadBridgeAccountSymbols"
+      @load-live-preflight="onLoadLivePreflight"
+      @sync-warmup-candles="onWizardSyncWarmup"
+      @load-disclaimer="onLoadDisclaimer"
       @promote-live="onPromoteLive"
       @load-events="loadEvents"
       @check-promotion-readiness="onCheckPromotionReadiness"
@@ -169,6 +185,7 @@ import {
   downloadJsonFile,
   serializeStrategyConfigExport,
   strategyErrorKey,
+  useKillSwitch,
   useQuoteStream,
   useStrategies,
 } from '~/features/strategies'
@@ -213,9 +230,13 @@ const {
   lastMismatches,
   capabilities,
   preflightByDeployment,
+  livePreflightByDeployment,
+  liveDisclaimer,
   parityByDeployment,
   bridgeSymbolsByAccount,
   loadingPreflightId,
+  loadingLivePreflightId,
+  loadingLiveDisclaimer,
   syncingPreflightId,
   loadingParityId,
   loadingBridgeSymbolsAccount,
@@ -247,6 +268,8 @@ const {
   createDeployment,
   createDeploymentFromBacktest,
   loadPreflight,
+  loadLivePreflight,
+  loadLiveDisclaimer,
   syncPreflightCandles,
   startBrokerDemo,
   flattenDeployment,
@@ -257,12 +280,14 @@ const {
   stepDeployment,
   reconcileDeployment,
   promoteLive,
+  resumeLive,
   loadEvents,
   checkPromotionReadiness,
   exportStrategyConfig,
 } = useStrategies()
 
 const { accounts: bridgeAccounts, loadAccounts: loadBridgeAccounts } = useMt5Bridge()
+const { active: killSwitchActive } = useKillSwitch()
 
 const { connected: quoteConnected, dataQuality, connect: connectQuotes } = useQuoteStream()
 
@@ -270,6 +295,7 @@ const demoWizardRun = ref<BacktestRunSummary | BacktestRunDetail | null>(null)
 const wizardDeploymentId = ref<string | null>(null)
 const wizardVersionSaveRequired = ref(false)
 const wizardSavedVersionId = ref<string | null>(null)
+const disclaimerVersionMismatch = ref(false)
 
 const wizardResolvedRun = computed(() => {
   if (!demoWizardRun.value) return null
@@ -373,8 +399,26 @@ const onSyncCandles = async (payload: {
   await syncCandlesFromMt5(payload)
 }
 
+const onLoadLivePreflight = async (payload: {
+  deploymentId: string
+  targetAccountRef: string
+  targetBrokerSymbol: string
+}) => {
+  await loadLivePreflight(payload.deploymentId, payload.targetAccountRef, payload.targetBrokerSymbol)
+}
+
+const onLoadDisclaimer = async () => {
+  disclaimerVersionMismatch.value = false
+  await loadLiveDisclaimer()
+}
+
 const onPromoteLive = async (payload: { id: string; mandate: PromoteLiveInput }) => {
-  await promoteLive(payload.id, payload.mandate)
+  disclaimerVersionMismatch.value = false
+  const promoted = await promoteLive(payload.id, payload.mandate)
+  if (!promoted && errorCode.value === 'DISCLAIMER_VERSION_MISMATCH') {
+    disclaimerVersionMismatch.value = true
+    await loadLiveDisclaimer()
+  }
 }
 
 const onCheckPromotionReadiness = async (payload: { strategyId: string; versionId: string; runId?: string | null }) => {

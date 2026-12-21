@@ -56,11 +56,14 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
   'broker_demo',
   'magic_number',
   'parity_drift',
-  // mt5 (4)
+  'live_risk_disclaimer',
+  'no_auto_resume',
+  // mt5 (5)
   'ingest_token',
   'allow_webrequest',
   'ea_heartbeat',
   'hedging_ticket',
+  'allow_real_execution',
   // analytics (4)
   'profit_factor',
   'max_drawdown',

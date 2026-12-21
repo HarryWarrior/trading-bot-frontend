@@ -16,6 +16,10 @@ export const STRATEGY_ERROR_CODES = [
   'SANDBOX_EXECUTION_FORBIDDEN',
   'PREFLIGHT_FAILED',
   'DEMO_MODE_REQUIRED',
+  'RISK_DISCLAIMER_REQUIRED',
+  'DISCLAIMER_VERSION_MISMATCH',
+  'LIVE_PREFLIGHT_FAILED',
+  'MANUAL_RESUME_REQUIRED',
 ] as const
 
 export const strategyErrorKey = (code: string | null | undefined): string => {
