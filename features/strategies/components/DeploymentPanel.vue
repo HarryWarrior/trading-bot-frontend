@@ -236,6 +236,28 @@
       @close="mandateTarget = null"
       @confirm="confirmPromote"
     />
+
+    <LivePromotionModal
+      :is-open="livePromoTarget !== null"
+      :deployment="livePromoTarget"
+      :bridge-accounts="bridgeAccounts"
+      :bridge-symbols-by-account="bridgeSymbolsByAccount"
+      :live-preflight="livePromoTarget ? (livePreflightByDeployment[livePromoTarget.id] ?? null) : null"
+      :disclaimer="liveDisclaimer"
+      :parity="livePromoTarget ? (parityByDeployment[livePromoTarget.id] ?? null) : null"
+      :submitting="runningAction"
+      :loading-symbols="loadingSymbols"
+      :loading-preflight="loadingLivePreflightId !== null"
+      :loading-disclaimer="loadingLiveDisclaimer"
+      :syncing-warmup="syncingPreflightId !== null"
+      :disclaimer-version-mismatch="disclaimerVersionMismatch"
+      @close="closeLivePromo"
+      @load-account-symbols="$emit('load-account-symbols', $event)"
+      @load-live-preflight="$emit('load-live-preflight', $event)"
+      @sync-warmup-candles="$emit('sync-warmup-candles', $event)"
+      @load-disclaimer="$emit('load-disclaimer')"
+      @confirm="confirmLivePromote"
+    />
   </div>
 </template>
 
@@ -243,9 +265,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
+import type { BridgeAccount, BridgeSymbolSpec } from '~/features/mt5-connection'
 import { deploymentStatusVariant, formatBarCloseCountdown } from '../composables/strategyView'
 import { isPromotionEligible } from '../stores/strategies'
 import MandateConfirmModal from './MandateConfirmModal.vue'
+import LivePromotionModal from './LivePromotionModal.vue'
 import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
 import DeploymentPositionsTable from './DeploymentPositionsTable.vue'
 import DeploymentParityCard from './DeploymentParityCard.vue'
@@ -256,6 +280,8 @@ import type {
   Deployment,
   DeploymentMode,
   ExecutionEvent,
+  LivePreflightReport,
+  LiveRiskDisclaimer,
   ParityDriftReport,
   PromoteLiveInput,
   PromotionReadiness,
@@ -275,11 +301,29 @@ const props = withDefaults(defineProps<{
   checkingPromotionVersionId?: string | null
   parityByDeployment?: Record<string, ParityDriftReport>
   loadingParityId?: string | null
+  bridgeAccounts?: BridgeAccount[]
+  bridgeSymbolsByAccount?: Record<string, BridgeSymbolSpec[]>
+  livePreflightByDeployment?: Record<string, LivePreflightReport>
+  liveDisclaimer?: LiveRiskDisclaimer | null
+  loadingSymbols?: boolean
+  loadingLivePreflightId?: string | null
+  loadingLiveDisclaimer?: boolean
+  syncingPreflightId?: string | null
+  disclaimerVersionMismatch?: boolean
 }>(), {
   promotionReadinessByVersion: () => ({}),
   checkingPromotionVersionId: null,
   parityByDeployment: () => ({}),
   loadingParityId: null,
+  bridgeAccounts: () => [],
+  bridgeSymbolsByAccount: () => ({}),
+  livePreflightByDeployment: () => ({}),
+  liveDisclaimer: null,
+  loadingSymbols: false,
+  loadingLivePreflightId: null,
+  loadingLiveDisclaimer: false,
+  syncingPreflightId: null,
+  disclaimerVersionMismatch: false,
 })
 
 const emit = defineEmits<{
@@ -289,7 +333,13 @@ const emit = defineEmits<{
   (e: 'step', id: string): void
   (e: 'reconcile', id: string): void
   (e: 'flatten', id: string): void
+  (e: 'resume-live', id: string): void
   (e: 'load-parity', id: string): void
+  (e: 'load-bridge-accounts'): void
+  (e: 'load-account-symbols', accountRef: string): void
+  (e: 'load-live-preflight', payload: { deploymentId: string; targetAccountRef: string; targetBrokerSymbol: string }): void
+  (e: 'sync-warmup-candles', deploymentId: string): void
+  (e: 'load-disclaimer'): void
   (e: 'promote-live', payload: { id: string; mandate: PromoteLiveInput }): void
   (e: 'load-events', id: string): void
   (e: 'check-promotion-readiness', payload: { strategyId: string; versionId: string; runId?: string | null }): void
@@ -303,6 +353,7 @@ const symbol = ref('EURUSD')
 const accountRef = ref('')
 const minPaperTrades = ref('10')
 const mandateTarget = ref<Deployment | null>(null)
+const livePromoTarget = ref<Deployment | null>(null)
 const nowMs = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | null = null
 
@@ -341,7 +392,21 @@ const submitCreate = () => {
 }
 
 const openMandate = (dep: Deployment) => {
+  if (dep.mode === 'broker_demo') {
+    livePromoTarget.value = dep
+    emit('load-bridge-accounts')
+    emit('load-parity', dep.id)
+    return
+  }
   mandateTarget.value = dep
+}
+
+const closeLivePromo = () => {
+  livePromoTarget.value = null
+}
+
+const confirmLivePromote = (payload: { deploymentId: string; mandate: PromoteLiveInput }) => {
+  emit('promote-live', { id: payload.deploymentId, mandate: payload.mandate })
 }
 
 const isCustomDslDeployment = (dep: Deployment): boolean => {
@@ -381,6 +446,18 @@ const formatRunnerSummary = (dep: Deployment): string => {
   if (dep.status === 'halted') return t('strategies.execution.runner_halted')
   return t('strategies.execution.runner_paused')
 }
+
+watch(
+  () => props.deployments,
+  (list) => {
+    if (!livePromoTarget.value) return
+    const updated = list.find((d) => d.id === livePromoTarget.value?.id)
+    if (updated?.mode === 'live') {
+      livePromoTarget.value = null
+    }
+  },
+  { deep: true },
+)
 
 const confirmPromote = (mandate: PromoteLiveInput) => {
   if (!mandateTarget.value) return

@@ -78,6 +78,7 @@ function compileSfc(source: string, id: string, extra: Record<string, unknown> =
       }
     }
     if (dep === './MandateConfirmModal.vue') return { template: '<div />' }
+    if (dep === './LivePromotionModal.vue') return { template: '<div />' }
     if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
     if (dep === './DeploymentPositionsTable.vue') return extra.DeploymentPositionsTable ?? DeploymentPositionsTable
     if (dep === './DeploymentParityCard.vue') return extra.DeploymentParityCard ?? DeploymentParityCard
@@ -237,6 +238,7 @@ describe('Spec 016 DeploymentDemoViews, EA v2.1 setup, and strict EN/ES parity',
       baselineBacktestRunId: 'run-1',
       status: 'in_sync',
       sufficientSample: false,
+      unpricedClosuresCount: 0,
       baseline: {
         trades: 40,
         winRatePct: 55.0,
