@@ -36,6 +36,9 @@
         :placeholder="placeholder"
         :disabled="disabled"
         :required="required"
+        :min="min"
+        :max="max"
+        :step="step"
         :autocomplete="autocomplete"
         class="w-full bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed"
         @input="handleInput"
@@ -111,6 +114,9 @@ const props = withDefaults(defineProps<{
   leadingIcon?: string
   autocomplete?: string
   id?: string
+  min?: number | string
+  max?: number | string
+  step?: number | string
 }>(), {
   modelValue: '',
   label: '',
@@ -122,7 +128,10 @@ const props = withDefaults(defineProps<{
   hint: '',
   size: 'md',
   autocomplete: 'off',
-  id: ''
+  id: '',
+  min: undefined,
+  max: undefined,
+  step: undefined,
 })
 
 const emit = defineEmits<{

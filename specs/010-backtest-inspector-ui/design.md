@@ -1,6 +1,6 @@
 # 010 — Backtest Rigor & Lazy Trade Inspector UI (frontend design)
 
-- **Status:** draft
+- **Status:** done
 - **Date:** 2026-12-17
 - **Backend (source of truth):** `Trading-bot-backend/specs/010-backtest-rigor-and-trade-inspector/design.md`
 
@@ -16,12 +16,14 @@ Give traders clear controls for realistic backtest risk, session, and spread mod
   - `sl_mode` (`atr_multiple | pips`) & `tp_mode` (`rr_multiple | atr_multiple | pips`) with dynamic unit inputs.
   - Sizing mode (`fixed_lots | risk_pct_equity | risk_usd_fixed`).
   - Break-even (`be_trigger_r`, `be_offset_pips`) and trailing stop (`trail_mode: none | atr | r_multiple`).
-  - UTC session hours (`session_start_utc`, `session_end_utc`) and spread guards (`max_spread_pips`, `max_spread_to_sl_ratio <= 0.15`).
-  - Optional chronological IS/OOS split toggle (`validation_mode: single | is_oos_split`, `oos_ratio`, `embargo_bars`).
-- **Rigor & IS/OOS Results Dashboard:**
-  - `AppMetricCard` tiles for `Avg R`, `Expectancy (R)`, `SQN` (`—` when `null`), and `Total Swap (USD)`.
+  - UTC session hours (`session_start_utc`, `session_end_utc`) and spread guards (`max_spread_pips`, `max_spread_to_sl_ratio` default `0.15`, schema ceiling `0.25` with visible warning above `0.15`).
+  - Validation mode selector (`single | is_oos_split | train_val_test | walk_forward`, `oos_ratio`, `embargo_bars`) plus benchmark/cost-sweep toggles (`random_trials`, `cost_sweep_multipliers`).
+- **Rigor, Benchmark & Stability Dashboard:**
+  - `AppMetricCard` tiles for `Avg R`, `Expectancy (R)`, `SQN` (`—` when `null`), `Total Swap (USD)`, `Skill Percentile`, `Exposure %`, `Turnover / 30d`, and `Break-Even Friction Multiplier`, plus an `OHLCV Integrity` status `AppBadge`.
   - Guard audit chips showing `skipped_risk_too_small_count` and `spread_blocked_count`.
-  - Side-by-side **In-Sample vs Out-of-Sample** comparison table/cards when `is_oos_split` is active.
+  - **Benchmark Equity Chart (Plotly):** overlays **Strategy** vs **Buy-and-Hold** (matching fees) vs **Random Policy Monte Carlo P5–P95** shaded band and median curve.
+  - **Cost Sensitivity Panel:** friction sweep table & chart (`0x / 1.0x / 1.5x / 2.0x / 3.0x`) displaying net return, `cost_drag_pp`, and trade count.
+  - **Period Stability & Overfitting Audit:** side-by-side `In-Sample vs Out-of-Sample`, `Train / Val / Test`, or `Walk-Forward` fold comparison table with `vs B&H (pp)`, `Deflated Sharpe Ratio` / `effective_trials_count`, optional Bootstrap CI, and overfitting warning banner.
 - **Lazy Trade Inspector Drawer/Modal:**
   - Quick-pick pills for backend `representative_picks` (`Winning TP`, `Losing SL`, `Signal Close` median trades) plus click-any-row in the backtest trades table.
   - Calls `GET /api/v1/backtester/runs/{run_id}/trades/{trade_number}/context` lazily on open (cached in store by `runId:tradeNumber`).
@@ -34,6 +36,7 @@ Give traders clear controls for realistic backtest risk, session, and spread mod
 - Visual drag-and-drop node strategy builder.
 
 **Anti-goals**
+- Displaying a strategy equity curve without its Buy-and-Hold baseline and friction assumptions.
 - Rendering synthetic or `Math.random` candles when market data is unavailable.
 - Hiding `spread_blocked_count` or `skipped_risk_too_small_count` when trades were filtered out.
 - Allowing `useApiClient()` bypasses or `$fetch` inside Vue components.
@@ -51,12 +54,23 @@ Give traders clear controls for realistic backtest risk, session, and spread mod
 
 ## 5. Design
 
-- **Types (`features/strategies/types/`):** camelCase mappings (`RiskConfig`, `ExecutionGuards`, `ValidationConfig`, `RepresentativePicks`, `TradeChartContext`, `ISOSMetrics`).
-- **API (`features/strategies/api/backtesterApi.ts`):** `getBacktestRun(runId)`, `getTradeChartContext(runId, tradeNumber, barsBefore = 60, barsAfter = 30)`, `listStrategyPresets()`.
+- **Locked API Contract Reference:** All `snake_case` DTOs, nullable rules, defaults, and backward-compatible Spec 003 extensions are defined in `Trading-bot-backend/specs/010-backtest-rigor-and-trade-inspector/design.md` (Section `6.6`). Frontend `features/strategies/api/` converts every DTO at the boundary so `snake_case` never leaks into stores, composables, or Vue components.
+- **Types (`features/strategies/types/`):** strict `camelCase` TypeScript types matching Section `6.6`:
+  - `StrategyTemplate` extends Spec 003 with `marketRegime: 'trend' | 'range' | 'session_breakout'` and `recommendedRiskConfig: RiskConfig | null`.
+  - `CreateBacktestRunInput` extends Spec 003 with optional `riskConfig`, `executionGuards`, `validationConfig`, `symbolSpec` (`SymbolSpecOverride`).
+  - `BacktestRunSummary` adds `validationMode`, `warnings`, `dataIntegrityPassed`, `representativePicks` (`{ winningTp, losingSl, signalClose }`).
+  - `RiskMetrics` adds `avgR`, `expectancyR`, `sqn`, `totalSwapUsd`, `skippedRiskTooSmallCount`, `spreadBlockedCount`, `exposurePct`, `turnoverPer30d`.
+  - `BacktestRunDetail` adds `riskConfig`, `executionGuards`, `validationConfig`, `symbolSpec`, `dataIntegrity` (`DataIntegrityReport`), `isMetrics`, `oosMetrics`.
+  - `BacktestTrade` adds `initialSl`, `finalSl`, `initialRiskUsd`, `rMultiple`, `swapUsd`, `beTriggeredAt`.
+  - New response models: `RunBenchmarks` (`runId`, `dataIntegrity`, `benchmarkSuite`, `periodStability` with `bootstrapCi95`, `deflatedSharpeRatio`, `overfitWarning`), `RunCostSensitivity` (`runId`, `costSensitivity` with `points`, `costDragPpAt1x`, `breakevenFrictionMultiplier`), and `TradeChartContext` (`trade`, `bars`, `entryBarIndex`, `exitBarIndex`, `windowTruncated`, `anchorGapBars`).
+- **API (`features/strategies/api/backtesterApi.ts` & `strategiesApi.ts`):** `strategiesApi.listCatalog()`, `backtesterApi.createRun(payload)`, `backtesterApi.getRun(runId)`, `backtesterApi.listRunTrades(runId, page, pageSize)`, `backtesterApi.getRunBenchmarks(runId)`, `backtesterApi.getRunCostSensitivity(runId)`, and `backtesterApi.getTradeChartContext(runId, tradeNumber, barsBefore = 60, barsAfter = 30)`.
 - **UI Components (`features/strategies/components/`):**
   - `StrategyPresetSelector.vue`
   - `BacktestRiskConfigForm.vue`
-  - `BacktestValidationSummary.vue` (IS vs OOS cards + R/SQN/guard counters)
+  - `BacktestValidationSummary.vue` (IS vs OOS cards + R/SQN/guard counters + OHLCV integrity badge)
+  - `BacktestBenchmarkChart.vue` (Strategy vs Buy-and-Hold vs Random P5–P95 band + skill percentile cards)
+  - `BacktestCostSensitivityPanel.vue` (friction multiplier sweep table & break-even indicator)
+  - `BacktestPeriodStabilityTable.vue` (Train/Val/Test & Walk-Forward matrix + DSR + overfit warning)
   - `BacktestTradeInspectorDrawer.vue` (representative pills, candlestick chart, SL/TP/BE overlays, truncation banner, `AppEmptyState`, `AppErrorBanner`)
 
 ## 6. Decisions (recommended defaults locked 2026-12-17)
@@ -67,6 +81,6 @@ Give traders clear controls for realistic backtest risk, session, and spread mod
 ## 7. Done when
 
 1. User can select `london_ny_breakout_rr` (`2.5R`), configure `Decimal` risk, break-even/trailing, UTC session, spread guards, and `is_oos_split`, and launch a backtest run.
-2. Results screen renders `Avg R`, `Expectancy (R)`, `SQN`, guard counters, and IS vs OOS comparison without inventing numbers.
+2. Results screen renders `Avg R`, `Expectancy (R)`, `SQN`, guard counters, `DataIntegrityReport`, `BenchmarkSuite` (Buy-and-Hold + Random P5–P95 Monte Carlo band + `Skill Percentile`), `CostSensitivityReport`, and `PeriodStabilityReport` directly from backend endpoints without inventing or recalculating numbers client-side.
 3. Clicking `Winning TP` / `Losing SL` / `Signal Close` quick-pick or any trade row triggers a single lazy `GET .../context` call (`<= 200` bars), renders entry/exit/SL/TP/BE overlays, and displays the truncation banner when `window_truncated` is true.
 4. `vue-tsc`, `nuxt build`, and Vitest unit tests (API mappers, store caching, error/empty states) pass in EN and ES.

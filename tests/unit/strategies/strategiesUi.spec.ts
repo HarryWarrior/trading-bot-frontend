@@ -124,13 +124,70 @@ describe('strategies UI safety and hexagonal rules', () => {
     expect(panel).toContain('progressPct <= 30')
     expect(panel).toContain('strategies.backtest.syncing_candles_sublabel')
 
-    const page = read('pages', 'strategies.vue')
+    const page = read('pages', 'strategies', 'index.vue')
     expect(page).toContain('onBeforeUnmount')
     expect(page).toContain('stopBacktestPolling')
     expect(page).toContain(':syncing-candles="syncingCandles"')
     expect(page).toContain(':candle-sync-message="candleSyncMessage"')
     expect(page).toContain('@sync-candles="onSyncCandles"')
     expect(page).toContain('syncCandlesFromMt5')
+    expect(page).toContain('/strategies/builder')
+    expect(page).toContain('runId')
+  })
+
+  it('Spec 014 builder page and Strategy* components keep hexagonal boundaries, zero eval/random, and sidebar active state', () => {
+    const builderPage = read('pages', 'strategies', 'builder.vue')
+    expect(builderPage).toContain('useStrategyBuilder')
+    expect(builderPage).toContain('<AppErrorBanner')
+    expect(builderPage).not.toContain('$fetch')
+    expect(builderPage).not.toContain('useApiClient')
+    expect(builderPage).not.toContain('eval(')
+
+    const builderComponents = [
+      'StrategyBlueprintGallery',
+      'StrategyIndicatorList',
+      'StrategyRuleGroupEditor',
+      'StrategyConditionRow',
+      'StrategyRiskAndGuardsPanel',
+      'StrategyRulePreviewCard',
+      'StrategyVersionHistoryBar',
+    ]
+    for (const name of builderComponents) {
+      const sfc = component(name)
+      expect(sfc, name).not.toContain('$fetch')
+      expect(sfc, name).not.toContain('useApiClient')
+      expect(sfc, name).not.toContain('Math.random')
+      expect(sfc, name).not.toContain('eval(')
+    }
+
+    const sidebar = read('components', 'Common', 'AppSidebar.vue')
+    expect(sidebar).toContain('startsWith')
+  })
+
+  it('Spec 010 components keep hexagonal boundaries, v5 lightweight-charts, and zero Math.random', () => {
+    const drawer = component('BacktestTradeInspectorDrawer')
+    expect(drawer).toContain('addSeries(CandlestickSeries')
+    expect(drawer).toContain('createSeriesMarkers(')
+    expect(drawer).not.toContain('addCandlestickSeries')
+    expect(drawer).not.toContain('.setMarkers(')
+    expect(drawer).not.toContain('$fetch')
+    expect(drawer).not.toContain('useApiClient')
+    expect(drawer).not.toContain('Math.random')
+
+    const panel = component('BacktestRunPanel')
+    expect(panel).toContain('<BacktestRiskConfigForm')
+    expect(panel).toContain('<BacktestHistoryPanel')
+    expect(panel).toContain('<BacktestValidationSummary')
+    expect(panel).toContain('<BacktestBenchmarkChart')
+    expect(panel).toContain('<BacktestCostSensitivityPanel')
+    expect(panel).toContain('<BacktestPeriodStabilityTable')
+    expect(panel).toContain('<BacktestTradeInspectorDrawer')
+    expect(panel).toContain('<AppPagination')
+
+    const historyPanel = component('BacktestHistoryPanel')
+    expect(historyPanel).not.toContain('$fetch')
+    expect(historyPanel).not.toContain('useApiClient')
+    expect(historyPanel).not.toContain('Math.random')
   })
 
   it('MandateConfirmModal and DeploymentPanel enforce promotion gate, BookMismatch, and stale banners', () => {

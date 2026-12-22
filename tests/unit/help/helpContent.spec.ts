@@ -12,7 +12,7 @@ import { useI18nStore } from '~/stores/i18n'
 import { createPinia, setActivePinia } from 'pinia'
 
 const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
-  // strategies (11)
+  // strategies (26)
   'sl_mode',
   'target_rr',
   'be_trigger_r',
@@ -24,11 +24,46 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
   'sqn',
   'quantifiability_score',
   'in_sample_bias',
-  // mt5 (4)
+  'fast_period',
+  'slow_period',
+  'atr_period',
+  'sl_atr_mult',
+  'tp_atr_mult',
+  'volume_lots',
+  'point',
+  'rsi_period',
+  'oversold',
+  'overbought',
+  'box_start_utc',
+  'box_end_utc',
+  'trade_start_utc',
+  'trade_end_utc',
+  'sl_pips_cap',
+  'higher_timeframe_ema',
+  'session_range_box',
+  'crosses_above',
+  'lookback_offset',
+  'warmup_bars',
+  'custom_dsl_builder',
+  'promotion_readiness',
+  'price_relation',
+  'atr_adjustment',
+  'swing_pivot_structure',
+  'fair_value_gap',
+  'session_vwap',
+  'atr_percentile_regime',
+  'strategy_export_json',
+  'broker_demo',
+  'magic_number',
+  'parity_drift',
+  'live_risk_disclaimer',
+  'no_auto_resume',
+  // mt5 (5)
   'ingest_token',
   'allow_webrequest',
   'ea_heartbeat',
   'hedging_ticket',
+  'allow_real_execution',
   // analytics (4)
   'profit_factor',
   'max_drawdown',
@@ -42,7 +77,7 @@ const REQUIRED_TOPIC_IDS: HelpTopicId[] = [
 ]
 
 describe('help dictionary & tours EN/ES completeness', () => {
-  it('covers all 23 required glossary topics with non-empty EN and ES translations', () => {
+  it('covers all 38 required glossary topics with non-empty EN and ES translations', () => {
     expect(HELP_TOPICS.length).toBeGreaterThanOrEqual(REQUIRED_TOPIC_IDS.length)
 
     for (const id of REQUIRED_TOPIC_IDS) {

@@ -19,6 +19,13 @@
     </li>
     <li>{{ t('mt5b.setup.step_attach') }}</li>
     <li>{{ t('mt5b.setup.step_inputs') }}</li>
+    <li data-testid="ea-v21-safety-toggles">{{ t('mt5b.setup.step_safety_toggles') }}</li>
+    <li data-testid="ea-real-unlock-note" class="space-y-1">
+      <p class="inline-flex items-center gap-1.5 flex-wrap">
+        <span>{{ t('mt5b.setup.step_real_unlock_note') }}</span>
+        <AppHelpTooltip v-bind="getTooltipProps('allow_real_execution')" @learn-more="openGlossary" />
+      </p>
+    </li>
   </ol>
 </template>
 
