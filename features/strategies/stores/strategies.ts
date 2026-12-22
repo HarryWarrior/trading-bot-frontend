@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError } from '~/composables/useApiClient'
 import { bridgeApi, type BridgeSymbolSpec } from '~/features/mt5-connection'
 import { strategiesApi } from '../api/strategiesApi'
-import { strategyBuilderApi } from '../api/strategyBuilderApi'
+import { parsePortableStrategyBundleJson, strategyBuilderApi } from '../api/strategyBuilderApi'
 import { backtesterApi } from '../api/backtesterApi'
 import { executionApi } from '../api/executionApi'
 import { buildTradeContextCacheKey } from '../composables/strategyView'
@@ -289,17 +289,25 @@ export const useStrategiesStore = defineStore('strategies', () => {
     loadingWorkspace.value = true
     clearError()
     try {
-      const [cat, stratPage, runPage, symbols, depPage, caps] = await Promise.all([
+      const [cat, stratPage, runPage, favRunPage, symbols, depPage, caps] = await Promise.all([
         strategiesApi.listCatalog(),
-        strategiesApi.listStrategies(),
-        backtesterApi.listRuns(),
+        strategiesApi.listStrategies(1, 100),
+        backtesterApi.listRuns(1, 50, false),
+        backtesterApi.listRuns(1, 100, true),
         backtesterApi.listCandleSymbols(),
         executionApi.listDeployments(),
         executionApi.getCapabilities('mt5-hedging'),
       ])
+      const seenRunIds = new Set<string>()
+      const mergedRuns: BacktestRunSummary[] = []
+      for (const item of [...runPage.items, ...favRunPage.items]) {
+        if (seenRunIds.has(item.id)) continue
+        seenRunIds.add(item.id)
+        mergedRuns.push(item)
+      }
       catalog.value = cat
       strategies.value = stratPage.items
-      runs.value = runPage.items
+      runs.value = mergedRuns
       candleSymbols.value = symbols
       deployments.value = depPage.items
       capabilities.value = caps
@@ -978,6 +986,97 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const replaceStrategy = (updated: UserStrategy) => {
+    const idx = strategies.value.findIndex((s) => s.id === updated.id)
+    if (idx >= 0) {
+      strategies.value = strategies.value.map((s, i) => (i === idx ? updated : s))
+    } else {
+      strategies.value = [updated, ...strategies.value]
+    }
+    if (selectedStrategy.value?.id === updated.id) {
+      selectedStrategy.value = updated
+    }
+  }
+
+  const toggleStrategyFavorite = async (
+    strategyId: string,
+    isFavorite: boolean,
+  ): Promise<UserStrategy | null> => {
+    clearError()
+    try {
+      const updated = await strategiesApi.setStrategyFavorite(strategyId, isFavorite)
+      replaceStrategy(updated)
+      return updated
+    } catch (err) {
+      recordError(err)
+      return null
+    }
+  }
+
+  const toggleStrategyLock = async (
+    strategyId: string,
+    isLocked: boolean,
+    reason?: string | null,
+  ): Promise<UserStrategy | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const updated = await strategiesApi.setStrategyLock(strategyId, isLocked, reason)
+      replaceStrategy(updated)
+      return updated
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const importStrategyFromJson = async (rawJson: string): Promise<UserStrategy | null> => {
+    runningAction.value = true
+    clearError()
+    try {
+      const bundle = parsePortableStrategyBundleJson(rawJson)
+      const created =
+        bundle.kind === 'template'
+          ? await strategiesApi.createStrategy({
+              name: bundle.name,
+              templateKey: bundle.templateKey,
+              params: bundle.params,
+              description: bundle.description,
+              notes: bundle.notes,
+              riskConfig: bundle.riskConfig,
+              executionGuards: bundle.executionGuards,
+            })
+          : await strategyBuilderApi.createCustomStrategy({
+              name: bundle.name,
+              description: bundle.description,
+              blueprintKey: bundle.blueprintKey,
+              definition: bundle.definition,
+              riskConfig: bundle.riskConfig,
+              executionGuards: bundle.executionGuards,
+              notes: bundle.notes,
+            })
+      replaceStrategy(created.strategy)
+      selectedStrategy.value = created.strategy
+      selectedVersions.value = [created.version]
+      return created.strategy
+    } catch (err) {
+      if (err instanceof ApiError) {
+        recordError(err)
+      } else {
+        const message = err instanceof Error ? err.message : 'Invalid strategy JSON'
+        errorCode.value = 'INVALID_IMPORT_JSON'
+        errorMessage.value = message
+        errorStatus.value = null
+        errorRequestId.value = null
+      }
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
   const exportStrategyConfig = async (
     strategyId: string,
     versionId?: string,
@@ -1100,6 +1199,9 @@ export const useStrategiesStore = defineStore('strategies', () => {
     resumeLive,
     loadEvents,
     checkPromotionReadiness,
+    toggleStrategyFavorite,
+    toggleStrategyLock,
+    importStrategyFromJson,
     exportStrategyConfig,
   }
 })

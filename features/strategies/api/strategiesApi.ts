@@ -60,6 +60,10 @@ export interface StrategyDto {
   description: string | null
   active_version: number
   active_version_id?: string | null
+  is_favorite?: boolean
+  is_locked?: boolean
+  locked_at?: string | null
+  locked_reason?: string | null
   created_at: string
   updated_at: string
 }
@@ -127,6 +131,10 @@ export const toStrategy = (dto: StrategyDto): UserStrategy => ({
   description: dto.description ?? null,
   activeVersion: dto.active_version,
   activeVersionId: dto.active_version_id ?? null,
+  isFavorite: Boolean(dto.is_favorite),
+  isLocked: Boolean(dto.is_locked),
+  lockedAt: dto.locked_at ?? null,
+  lockedReason: dto.locked_reason ?? null,
   createdAt: dto.created_at,
   updatedAt: dto.updated_at,
 })
@@ -157,12 +165,41 @@ export const strategiesApi = {
     return data.items.map(toStrategyTemplate)
   },
 
-  async listStrategies(page = 1, pageSize = 50): Promise<PageResult<UserStrategy>> {
-    const data = await useApiClient().get<{ items: StrategyDto[]; pagination: PaginationDto }>(base, {
+  async listStrategies(
+    page = 1,
+    pageSize = 50,
+    options?: { favoritesOnly?: boolean; lockedOnly?: boolean },
+  ): Promise<PageResult<UserStrategy>> {
+    const query: Record<string, unknown> = {
       page,
       page_size: pageSize,
-    })
+    }
+    if (options?.favoritesOnly) query.favorites_only = true
+    if (options?.lockedOnly) query.locked_only = true
+    const data = await useApiClient().get<{ items: StrategyDto[]; pagination: PaginationDto }>(base, query)
     return { items: data.items.map(toStrategy), pagination: toPageMeta(data.pagination) }
+  },
+
+  async setStrategyFavorite(strategyId: string, isFavorite: boolean): Promise<UserStrategy> {
+    const data = await useApiClient().patch<StrategyDto>(
+      `${base}/${enc(strategyId)}/favorite`,
+      { is_favorite: isFavorite },
+    )
+    return toStrategy(data)
+  },
+
+  async setStrategyLock(
+    strategyId: string,
+    isLocked: boolean,
+    reason?: string | null,
+  ): Promise<UserStrategy> {
+    const body: Record<string, unknown> = { is_locked: isLocked }
+    if (reason !== undefined) body.reason = reason
+    const data = await useApiClient().patch<StrategyDto>(
+      `${base}/${enc(strategyId)}/lock`,
+      body,
+    )
+    return toStrategy(data)
   },
 
   async createStrategy(payload: {

@@ -115,6 +115,11 @@ const globalStubs = {
   AppPagination: AppPaginationStub,
   AppMetricCard: { props: ['title', 'value', 'valueClass'], template: '<div />' },
   AppHelpTooltip: { template: '<span />' },
+  AppModal: {
+    props: ['isOpen', 'title', 'description', 'maxWidth'],
+    emits: ['close'],
+    template: '<div v-if="isOpen" class="app-modal"><slot /><slot name="footer" /></div>',
+  },
   NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
 }
 

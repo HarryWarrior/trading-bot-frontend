@@ -72,9 +72,19 @@
 
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                {{ r.symbol }} · {{ r.timeframe }} · {{ r.templateKey }}
+              <span
+                class="text-xs font-semibold text-zinc-900 dark:text-zinc-100"
+                :data-testid="`history-strategy-label-${r.id}`"
+              >
+                {{ r.symbol }} · {{ r.timeframe }} · {{ resolveStrategyName(r) }}
               </span>
+              <AppBadge
+                :variant="validationModeVariant(r.validationMode)"
+                size="xs"
+                :data-testid="`history-validation-mode-${r.id}`"
+              >
+                {{ validationModeLabel(r.validationMode) }}
+              </AppBadge>
               <span class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
                 {{ t('strategies.history.data_range') }}: {{ formatRunDateRange(r) }}
               </span>
@@ -97,6 +107,9 @@
               <span>{{ t('strategies.backtest.win_rate') }}: {{ r.metrics.winRatePct.toFixed(1) }}%</span>
               <span :class="r.metrics.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
                 {{ r.metrics.netProfit >= 0 ? '+' : '' }}{{ r.metrics.netProfit.toFixed(2) }}
+              </span>
+              <span :data-testid="`history-max-dd-${r.id}`">
+                {{ t('strategies.history.max_dd_label') }}: {{ r.metrics.maxDrawdownPct.toFixed(2) }}%
               </span>
               <span>{{ t('strategies.cost.sharpe') }}: {{ r.metrics.sharpeRatio.toFixed(2) }}</span>
             </div>
@@ -139,12 +152,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { formatRunExecutionTime, toDateOnly } from '../composables/strategyView'
-import type { BacktestRunSummary } from '../types'
+import type { BacktestRunSummary, UserStrategy, ValidationMode } from '../types'
 
 const props = withDefaults(defineProps<{
   runs: BacktestRunSummary[]
+  strategies?: UserStrategy[]
   selectedRunId?: string | null
 }>(), {
+  strategies: () => [],
   selectedRunId: null,
 })
 
@@ -160,11 +175,36 @@ const filterMode = ref<'all' | 'favorites'>('all')
 
 const favoriteCount = computed(() => props.runs.filter((r) => r.isFavorite).length)
 
-const filteredRuns = computed(() =>
-  filterMode.value === 'favorites'
-    ? props.runs.filter((r) => r.isFavorite)
-    : props.runs,
-)
+const filteredRuns = computed(() => {
+  const base =
+    filterMode.value === 'favorites'
+      ? props.runs.filter((r) => r.isFavorite)
+      : props.runs
+  return base.slice().sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)))
+})
+
+const strategyNameMap = computed(() => {
+  const map = new Map<string, string>()
+  for (const s of props.strategies) {
+    map.set(s.id, s.name)
+  }
+  return map
+})
+
+const resolveStrategyName = (run: BacktestRunSummary): string =>
+  strategyNameMap.value.get(run.strategyId) || run.templateKey || run.strategyKind || 'custom_dsl'
+
+const validationModeLabel = (mode: ValidationMode | string | undefined): string => {
+  if (mode === 'walk_forward') return t('strategies.history.mode_walk_forward')
+  if (mode === 'is_oos_split' || mode === 'train_val_oos') return t('strategies.history.mode_is_oos')
+  return t('strategies.history.mode_single')
+}
+
+const validationModeVariant = (mode: ValidationMode | string | undefined): 'success' | 'info' | 'neutral' => {
+  if (mode === 'walk_forward') return 'success'
+  if (mode === 'is_oos_split' || mode === 'train_val_oos') return 'info'
+  return 'neutral'
+}
 
 const statusVariant = (status: string): 'success' | 'danger' | 'warning' | 'neutral' => {
   if (status === 'completed') return 'success'

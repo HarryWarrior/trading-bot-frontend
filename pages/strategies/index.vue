@@ -70,6 +70,9 @@
       @create-strategy="onCreateStrategy"
       @select-strategy="selectStrategy"
       @export-strategy="onExportStrategy"
+      @toggle-strategy-favorite="onToggleStrategyFavorite"
+      @toggle-strategy-lock="onToggleStrategyLock"
+      @import-strategy-json="onImportStrategyJson"
     />
 
     <BacktestRunPanel
@@ -283,6 +286,9 @@ const {
   resumeLive,
   loadEvents,
   checkPromotionReadiness,
+  toggleStrategyFavorite,
+  toggleStrategyLock,
+  importStrategyFromJson,
   exportStrategyConfig,
 } = useStrategies()
 
@@ -430,6 +436,18 @@ const onExportStrategy = async (strategyId: string) => {
   if (exp) {
     downloadJsonFile(buildStrategyExportFilename(exp), serializeStrategyConfigExport(exp))
   }
+}
+
+const onToggleStrategyFavorite = async (payload: { strategyId: string; isFavorite: boolean }) => {
+  await toggleStrategyFavorite(payload.strategyId, payload.isFavorite)
+}
+
+const onToggleStrategyLock = async (payload: { strategyId: string; isLocked: boolean; reason?: string | null }) => {
+  await toggleStrategyLock(payload.strategyId, payload.isLocked, payload.reason)
+}
+
+const onImportStrategyJson = async (rawJson: string) => {
+  await importStrategyFromJson(rawJson)
 }
 
 const onOpenDemoWizard = async (run: BacktestRunSummary | BacktestRunDetail) => {

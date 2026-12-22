@@ -86,6 +86,7 @@ export const useStrategyBuilder = (options: { autoValidate?: boolean } = {}) => 
     updateDraftExecutionGuards: store.updateDraftExecutionGuards,
     validateDraft: store.validateDraft,
     saveVersion: store.saveVersion,
+    setStrategyLock: store.setStrategyLock,
     checkPromotionReadiness: store.checkPromotionReadiness,
     launchBacktest: store.launchBacktest,
     exportCurrentConfig: store.exportCurrentConfig,

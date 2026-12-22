@@ -41,6 +41,9 @@ export const useStrategies = () => {
     resumeLive: store.resumeLive,
     loadEvents: store.loadEvents,
     checkPromotionReadiness: store.checkPromotionReadiness,
+    toggleStrategyFavorite: store.toggleStrategyFavorite,
+    toggleStrategyLock: store.toggleStrategyLock,
+    importStrategyFromJson: store.importStrategyFromJson,
     exportStrategyConfig: store.exportStrategyConfig,
   }
 }

@@ -35,7 +35,9 @@
               data-testid="backtest-strategy-select"
               class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
             >
-              <option v-for="s in strategies" :key="s.id" :value="s.id">{{ s.name }}</option>
+              <option v-for="s in sortedStrategies" :key="s.id" :value="s.id">
+                {{ s.isFavorite ? '★ ' : '' }}{{ s.name }}{{ s.isLocked ? ' 🔒' : '' }}
+              </option>
             </select>
           </div>
           <div class="md:col-span-2">
@@ -144,7 +146,8 @@
                 variant="secondary"
                 data-testid="form-save-version-btn"
                 :loading="runningAction"
-                :disabled="!selectedStrategyId"
+                :disabled="!selectedStrategyId || Boolean(currentStrategy?.isLocked)"
+                :title="currentStrategy?.isLocked ? t('strategies.builder.locked_readonly_notice') : undefined"
                 @click="saveAsVersion('form')"
               >
                 {{ t('strategies.backtest.save_as_version') }} v{{ nextVersionNumber }}
@@ -269,6 +272,7 @@
     <!-- Prominent Backtest History & Favorites -->
     <BacktestHistoryPanel
       :runs="runs"
+      :strategies="strategies"
       :selected-run-id="selectedRun?.id ?? null"
       @inspect-run="$emit('inspect-run', $event)"
       @restore-run-params="handleRestoreFromHistory"
@@ -299,7 +303,7 @@
           </button>
           <div>
             <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRun.templateKey || selectedRun.strategyKind || 'custom_dsl' }}
+              {{ selectedRun.symbol }} · {{ selectedRun.timeframe }} · {{ selectedRunStrategyName }}
             </h3>
             <p class="text-xs text-zinc-500">
               Status: {{ selectedRun.status }}
@@ -341,7 +345,8 @@
             variant="secondary"
             data-testid="active-save-version-btn"
             :loading="runningAction"
-            :disabled="!selectedRun.strategyId"
+            :disabled="!selectedRun.strategyId || Boolean(selectedRunStrategy?.isLocked)"
+            :title="selectedRunStrategy?.isLocked ? t('strategies.builder.locked_readonly_notice') : undefined"
             @click="saveAsVersion('run')"
           >
             {{ t('strategies.backtest.save_as_version') }} v{{ nextRunVersionNumber }}
@@ -772,12 +777,32 @@ const clampedProgress = computed(() => {
   return Math.max(0, Math.min(100, Math.round(pct)))
 })
 
+const sortedStrategies = computed<UserStrategy[]>(() =>
+  props.strategies.slice().sort((a, b) => {
+    const favDiff = Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite))
+    if (favDiff !== 0) return favDiff
+    return Number(Boolean(b.isLocked)) - Number(Boolean(a.isLocked))
+  }),
+)
+
 const currentStrategy = computed<UserStrategy | null>(() => {
   const fromList = props.strategies.find((s) => s.id === selectedStrategyId.value)
   if (fromList) return fromList
   if (props.selectedStrategy?.id === selectedStrategyId.value) return props.selectedStrategy
   return null
 })
+
+const selectedRunStrategy = computed<UserStrategy | null>(() => {
+  if (!props.selectedRun?.strategyId) return null
+  return props.strategies.find((s) => s.id === props.selectedRun?.strategyId) ?? null
+})
+
+const selectedRunStrategyName = computed(() =>
+  selectedRunStrategy.value?.name
+  || props.selectedRun?.templateKey
+  || props.selectedRun?.strategyKind
+  || 'custom_dsl',
+)
 
 const currentTemplate = computed<StrategyTemplate | null>(() => {
   const key = currentStrategy.value?.templateKey ?? activePresetKey.value
@@ -1166,7 +1191,9 @@ watch(
 watch(
   () => props.strategies,
   (list) => {
-    if (list.length > 0 && !selectedStrategyId.value) selectedStrategyId.value = list[0].id
+    if (list.length > 0 && !selectedStrategyId.value) {
+      selectedStrategyId.value = sortedStrategies.value[0].id
+    }
   },
   { immediate: true },
 )

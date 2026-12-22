@@ -38,7 +38,9 @@
             v-model="strategyId"
             class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
           >
-            <option v-for="s in strategies" :key="s.id" :value="s.id">{{ s.name }}</option>
+            <option v-for="s in sortedStrategies" :key="s.id" :value="s.id">
+              {{ s.isFavorite ? '★ ' : '' }}{{ s.name }}{{ s.isLocked ? ' 🔒' : '' }}
+            </option>
           </select>
         </div>
         <AppInput v-model="symbol" label="Symbol" />
@@ -306,7 +308,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { BridgeAccount, BridgeSymbolSpec } from '~/features/mt5-connection'
@@ -416,10 +418,20 @@ onBeforeUnmount(() => {
   }
 })
 
+const sortedStrategies = computed<UserStrategy[]>(() =>
+  props.strategies.slice().sort((a, b) => {
+    const favDiff = Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite))
+    if (favDiff !== 0) return favDiff
+    return Number(Boolean(b.isLocked)) - Number(Boolean(a.isLocked))
+  }),
+)
+
 watch(
   () => props.strategies,
   (list) => {
-    if (list.length > 0 && !strategyId.value) strategyId.value = list[0].id
+    if (list.length > 0 && !strategyId.value) {
+      strategyId.value = sortedStrategies.value[0].id
+    }
   },
   { immediate: true },
 )

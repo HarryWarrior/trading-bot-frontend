@@ -130,6 +130,10 @@ export interface UserStrategy {
   description: string | null
   activeVersion: number
   activeVersionId?: string | null
+  isFavorite?: boolean
+  isLocked?: boolean
+  lockedAt?: string | null
+  lockedReason?: string | null
   createdAt: string
   updatedAt: string
 }

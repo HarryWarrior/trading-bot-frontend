@@ -77,6 +77,15 @@
         :placeholder="t('strategies.builder.version_notes')"
       />
 
+      <div
+        v-if="isLocked"
+        data-testid="builder-locked-readonly-notice"
+        class="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2.5 text-xs text-emerald-900 dark:text-emerald-200"
+      >
+        <p>{{ t('strategies.builder.locked_readonly_notice') }}</p>
+        <p v-if="lockedReason" class="mt-1 text-[11px] opacity-80">{{ lockedReason }}</p>
+      </div>
+
       <div class="grid grid-cols-2 gap-2">
         <AppButton
           size="sm"
@@ -94,7 +103,7 @@
           variant="primary"
           data-testid="builder-save-version-btn"
           :loading="saving"
-          :disabled="!hasValidRules"
+          :disabled="!hasValidRules || isLocked"
           @click="handleSave"
         >
           <template #startIcon><Save class="w-3.5 h-3.5" /></template>
@@ -207,8 +216,12 @@ const props = withDefaults(defineProps<{
   supportedSymbols: string[]
   baseTimeframe: DslTimeframe
   hasValidRules: boolean
+  isLocked?: boolean
+  lockedReason?: string | null
 }>(), {
   warmupBars: 0,
+  isLocked: false,
+  lockedReason: null,
 })
 
 const emit = defineEmits<{

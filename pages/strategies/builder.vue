@@ -38,6 +38,9 @@
       :selected-version-id="selectedVersionId"
       :versions="versions"
       :is-dirty="isDirty"
+      :is-locked="isLocked"
+      :locked-reason="lockedReason"
+      :locking="locking"
       :promotion-readiness="promotionReadiness"
       :checking-promotion="checkingPromotion"
       :exporting="exporting"
@@ -49,6 +52,7 @@
       @export-json="onExportJson"
       @copy-json="onCopyJson"
       @import-json="onImportJson"
+      @toggle-lock="onToggleLock"
     />
 
     <StrategyBlueprintGallery
@@ -194,6 +198,8 @@
           :saving="saving"
           :launching-backtest="launchingBacktest"
           :is-dirty="isDirty"
+          :is-locked="isLocked"
+          :locked-reason="lockedReason"
           :next-version-number="nextVersionNumber"
           :node-count="astStats.nodeCount"
           :ast-depth="astStats.astDepth"
@@ -248,6 +254,8 @@ const {
   selectedStrategyId,
   selectedVersionId,
   versions,
+  isLocked,
+  lockedReason,
   isDirty,
   lastValidation,
   promotionReadiness,
@@ -255,6 +263,7 @@ const {
   loadingStrategy,
   validating,
   saving,
+  locking,
   exporting,
   checkingPromotion,
   launchingBacktest,
@@ -277,6 +286,7 @@ const {
   updateDraftRiskConfig,
   updateDraftExecutionGuards,
   saveVersion,
+  setStrategyLock,
   checkPromotionReadiness,
   launchBacktest,
   exportCurrentConfig,
@@ -363,6 +373,10 @@ const onCopyJson = async () => {
 
 const onImportJson = async (rawJson: string) => {
   await importConfigFromJson(rawJson)
+}
+
+const onToggleLock = async (payload: { isLocked: boolean; reason?: string | null }) => {
+  await setStrategyLock(payload.isLocked, payload.reason)
 }
 
 onBeforeUnmount(() => {

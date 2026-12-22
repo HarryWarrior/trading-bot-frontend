@@ -63,6 +63,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
   const selectedStrategyId = ref<string | null>(null)
   const selectedVersionId = ref<string | null>(null)
   const versions = ref<StrategyVersion[]>([])
+  const isLocked = ref(false)
+  const lockedReason = ref<string | null>(null)
   const isDirty = ref(false)
   const lastValidation = ref<StrategyDslValidation | null>(null)
   const promotionReadiness = ref<PromotionReadiness | null>(null)
@@ -71,6 +73,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
   const loadingStrategy = ref(false)
   const validating = ref(false)
   const saving = ref(false)
+  const locking = ref(false)
   const exporting = ref(false)
   const checkingPromotion = ref(false)
   const launchingBacktest = ref(false)
@@ -159,6 +162,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
         .sort((a, b) => b.versionNumber - a.versionNumber)
       selectedStrategyId.value = detail.strategy.id
       versions.value = sorted
+      isLocked.value = Boolean(detail.strategy.isLocked)
+      lockedReason.value = detail.strategy.lockedReason ?? null
       const chosen =
         (versionId ? sorted.find((v) => v.id === versionId) : undefined) ??
         sorted.find((v) => v.versionNumber === detail.strategy.activeVersion) ??
@@ -201,6 +206,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     selectedStrategyId.value = null
     selectedVersionId.value = null
     versions.value = []
+    isLocked.value = false
+    lockedReason.value = null
     promotionReadiness.value = null
     draftName.value = bp.name
     draftDescription.value = bp.description
@@ -220,6 +227,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     selectedStrategyId.value = null
     selectedVersionId.value = null
     versions.value = []
+    isLocked.value = false
+    lockedReason.value = null
     promotionReadiness.value = null
     lastValidation.value = null
     draftName.value = 'Custom Strategy'
@@ -280,6 +289,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
         selectedStrategyId.value = created.strategy.id
         selectedVersionId.value = created.version.id
         versions.value = [created.version]
+        isLocked.value = Boolean(created.strategy.isLocked)
+        lockedReason.value = created.strategy.lockedReason ?? null
         isDirty.value = false
         promotionReadiness.value = null
         return created.version
@@ -302,6 +313,25 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
       return null
     } finally {
       if (epoch === requestEpoch) saving.value = false
+    }
+  }
+
+  const setStrategyLock = async (locked: boolean, reason?: string | null): Promise<boolean> => {
+    if (!selectedStrategyId.value) return false
+    const epoch = requestEpoch
+    locking.value = true
+    clearError()
+    try {
+      const updated = await strategiesApi.setStrategyLock(selectedStrategyId.value, locked, reason)
+      if (epoch !== requestEpoch) return false
+      isLocked.value = Boolean(updated.isLocked)
+      lockedReason.value = updated.lockedReason ?? null
+      return true
+    } catch (err) {
+      if (epoch === requestEpoch) error.value = toStoreError(err)
+      return false
+    } finally {
+      if (epoch === requestEpoch) locking.value = false
     }
   }
 
@@ -426,6 +456,21 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     clearError()
     try {
       const imported = parseImportedStrategyConfigJson(rawJson)
+      const parsed = JSON.parse(rawJson) as Record<string, unknown> | null
+      const bundleStrategy =
+        parsed && typeof parsed.strategy === 'object' && parsed.strategy !== null
+          ? (parsed.strategy as Record<string, unknown>)
+          : null
+      const shouldDetach =
+        isLocked.value ||
+        (bundleStrategy !== null && bundleStrategy.id !== selectedStrategyId.value)
+      if (shouldDetach) {
+        selectedStrategyId.value = null
+        selectedVersionId.value = null
+        versions.value = []
+        isLocked.value = false
+        lockedReason.value = null
+      }
       if (imported.name !== undefined) {
         draftName.value = imported.name
       }
@@ -468,6 +513,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     selectedStrategyId.value = null
     selectedVersionId.value = null
     versions.value = []
+    isLocked.value = false
+    lockedReason.value = null
     isDirty.value = false
     lastValidation.value = null
     promotionReadiness.value = null
@@ -475,6 +522,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     loadingStrategy.value = false
     validating.value = false
     saving.value = false
+    locking.value = false
     exporting.value = false
     checkingPromotion.value = false
     launchingBacktest.value = false
@@ -492,6 +540,8 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     selectedStrategyId,
     selectedVersionId,
     versions,
+    isLocked,
+    lockedReason,
     isDirty,
     lastValidation,
     promotionReadiness,
@@ -499,6 +549,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     loadingStrategy,
     validating,
     saving,
+    locking,
     exporting,
     checkingPromotion,
     launchingBacktest,
@@ -516,6 +567,7 @@ export const useStrategyBuilderStore = defineStore('strategyBuilder', () => {
     updateDraftExecutionGuards,
     validateDraft,
     saveVersion,
+    setStrategyLock,
     checkPromotionReadiness,
     launchBacktest,
     exportCurrentConfig,

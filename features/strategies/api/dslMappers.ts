@@ -597,6 +597,28 @@ export interface ImportedStrategyConfig {
   executionGuards: ExecutionGuards | null
 }
 
+export type ImportedPortableStrategyBundle =
+  | {
+      kind: 'custom_dsl'
+      name: string
+      description: string | null
+      blueprintKey: string | null
+      definition: StrategyDefinition
+      riskConfig: RiskConfig | null
+      executionGuards: ExecutionGuards | null
+      notes: string | null
+    }
+  | {
+      kind: 'template'
+      name: string
+      description: string | null
+      templateKey: string
+      params: Record<string, number>
+      riskConfig: RiskConfig | null
+      executionGuards: ExecutionGuards | null
+      notes: string | null
+    }
+
 const isPlainObject = (val: unknown): val is Record<string, unknown> =>
   typeof val === 'object' && val !== null && !Array.isArray(val)
 
@@ -820,6 +842,15 @@ export const parseImportedStrategyConfigJson = (rawJson: string): ImportedStrate
   let blueprintKey: string | null | undefined
 
   if (isPlainObject(parsed.version)) {
+    const rawStrategyKind = isPlainObject(parsed.strategy) ? parsed.strategy.kind : undefined
+    const rawTemplateKey = isPlainObject(parsed.strategy)
+      ? (parsed.strategy.template_key ?? parsed.strategy.templateKey)
+      : undefined
+    if (rawStrategyKind === 'template' || (typeof rawTemplateKey === 'string' && rawTemplateKey && !isPlainObject(parsed.version.definition))) {
+      throw new Error(
+        `This JSON is a template strategy (${String(rawTemplateKey || 'template')}). Import it from Strategies > Catalog instead of the Custom DSL Builder.`,
+      )
+    }
     rawDef = parsed.version.definition
     if (!isPlainObject(rawDef)) {
       throw new Error('Export bundle is missing "version.definition".')
@@ -874,5 +905,89 @@ export const parseImportedStrategyConfigJson = (rawJson: string): ImportedStrate
     definition,
     riskConfig,
     executionGuards,
+  }
+}
+
+export const parsePortableStrategyBundleJson = (rawJson: string): ImportedPortableStrategyBundle => {
+  const trimmed = rawJson.trim()
+  if (!trimmed) {
+    throw new Error('JSON input is empty.')
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Syntax error'
+    throw new Error(`Invalid JSON: ${msg}`)
+  }
+
+  if (!isPlainObject(parsed)) {
+    throw new Error('Invalid strategy JSON: top-level value must be a JSON object.')
+  }
+
+  const strategyObj = isPlainObject(parsed.strategy) ? parsed.strategy : null
+  const versionObj = isPlainObject(parsed.version) ? parsed.version : null
+  const rawKind = strategyObj?.kind ?? parsed.kind
+  const rawTemplateKey =
+    strategyObj?.template_key ?? strategyObj?.templateKey ?? parsed.template_key ?? parsed.templateKey
+
+  const isTemplate =
+    rawKind === 'template' ||
+    (typeof rawTemplateKey === 'string' &&
+      rawTemplateKey.trim().length > 0 &&
+      !isPlainObject(versionObj?.definition) &&
+      !isPlainObject(parsed.definition))
+
+  if (isTemplate) {
+    if (typeof rawTemplateKey !== 'string' || !rawTemplateKey.trim()) {
+      throw new Error('Template export bundle is missing "strategy.template_key".')
+    }
+    const rawParams = isPlainObject(versionObj?.params)
+      ? versionObj.params
+      : isPlainObject(parsed.params)
+        ? parsed.params
+        : {}
+    const params: Record<string, number> = {}
+    for (const [k, v] of Object.entries(rawParams)) {
+      const num = Number(v)
+      if (Number.isFinite(num)) {
+        params[k] = num
+      }
+    }
+    const nameRaw = strategyObj?.name ?? parsed.name
+    const descRaw = strategyObj?.description ?? parsed.description
+    const notesRaw = versionObj?.notes ?? parsed.notes
+    return {
+      kind: 'template',
+      name: typeof nameRaw === 'string' && nameRaw.trim() ? nameRaw.trim() : rawTemplateKey.trim(),
+      description: typeof descRaw === 'string' ? descRaw : null,
+      templateKey: rawTemplateKey.trim(),
+      params,
+      riskConfig: normalizeRiskConfigInput(
+        versionObj?.risk_config ?? versionObj?.riskConfig ?? parsed.risk_config ?? parsed.riskConfig ?? null,
+      ),
+      executionGuards: normalizeExecutionGuardsInput(
+        versionObj?.execution_guards ??
+          versionObj?.executionGuards ??
+          parsed.execution_guards ??
+          parsed.executionGuards ??
+          null,
+      ),
+      notes: typeof notesRaw === 'string' ? notesRaw : null,
+    }
+  }
+
+  const dsl = parseImportedStrategyConfigJson(trimmed)
+  const notesRaw = versionObj?.notes ?? parsed.notes
+  return {
+    kind: 'custom_dsl',
+    name: dsl.name?.trim() || 'Imported Custom Strategy',
+    description: dsl.description ?? null,
+    blueprintKey: dsl.blueprintKey ?? null,
+    definition: dsl.definition,
+    riskConfig: dsl.riskConfig,
+    executionGuards: dsl.executionGuards,
+    notes: typeof notesRaw === 'string' ? notesRaw : null,
   }
 }

@@ -20,6 +20,8 @@ export const STRATEGY_ERROR_CODES = [
   'DISCLAIMER_VERSION_MISMATCH',
   'LIVE_PREFLIGHT_FAILED',
   'MANUAL_RESUME_REQUIRED',
+  'STRATEGY_LOCKED',
+  'INVALID_IMPORT_JSON',
 ] as const
 
 export const strategyErrorKey = (code: string | null | undefined): string => {

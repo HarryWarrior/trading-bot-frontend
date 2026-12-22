@@ -5,10 +5,12 @@ export {
   buildPortableStrategyExportPayload,
   serializeStrategyConfigExport,
   parseImportedStrategyConfigJson,
+  parsePortableStrategyBundleJson,
 } from './api/strategyBuilderApi'
 export type {
   PortableStrategyExportInput,
   ImportedStrategyConfig,
+  ImportedPortableStrategyBundle,
   StrategyConfigExportDto,
 } from './api/dslMappers'
 export { backtesterApi } from './api/backtesterApi'

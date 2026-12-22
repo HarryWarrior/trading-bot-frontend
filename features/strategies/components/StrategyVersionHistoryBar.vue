@@ -9,6 +9,17 @@
         {{ isDirty ? t('strategies.builder.unsaved_badge') : t('strategies.builder.saved_badge') }}
       </AppBadge>
 
+      <AppBadge
+        v-if="isLocked"
+        variant="success"
+        size="xs"
+        data-testid="builder-locked-badge"
+        :title="lockedReason || ''"
+      >
+        <Lock class="w-3 h-3 mr-1 inline" />
+        {{ t('strategies.builder.locked_badge') }}
+      </AppBadge>
+
       <div v-if="versions.length > 0" class="flex flex-wrap items-center gap-1">
         <span class="text-[11px] text-zinc-500 dark:text-zinc-400 mr-1">
           {{ t('strategies.builder.version_history') }}:
@@ -36,6 +47,21 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <AppButton
+        v-if="strategyId"
+        size="xs"
+        :variant="isLocked ? 'subtle' : 'secondary'"
+        data-testid="builder-toggle-lock-btn"
+        :loading="locking"
+        @click="onToggleLock"
+      >
+        <template #startIcon>
+          <Unlock v-if="isLocked" class="w-3.5 h-3.5" />
+          <Lock v-else class="w-3.5 h-3.5" />
+        </template>
+        {{ isLocked ? t('strategies.builder.unlock_btn') : t('strategies.builder.lock_btn') }}
+      </AppButton>
+
       <AppButton size="xs" variant="subtle" @click="$emit('new-blank')">
         <template #startIcon><FilePlus2 class="w-3.5 h-3.5" /></template>
         {{ t('strategies.builder.new_blank') }}
@@ -226,7 +252,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Check, Copy, Download, FilePlus2, ShieldCheck, Upload } from 'lucide-vue-next'
+import { Check, Copy, Download, FilePlus2, Lock, ShieldCheck, Unlock, Upload } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import { useContextualHelp } from '~/features/help'
 import type { PromotionReadiness, StrategyVersion } from '../types'
@@ -242,10 +268,16 @@ const props = withDefaults(defineProps<{
   activeSha256?: string | null
   exporting?: boolean
   copied?: boolean
+  isLocked?: boolean
+  lockedReason?: string | null
+  locking?: boolean
 }>(), {
   activeSha256: null,
   exporting: false,
   copied: false,
+  isLocked: false,
+  lockedReason: null,
+  locking: false,
 })
 
 const emit = defineEmits<{
@@ -255,6 +287,7 @@ const emit = defineEmits<{
   (e: 'export-json'): void
   (e: 'copy-json'): void
   (e: 'import-json', rawJson: string): void
+  (e: 'toggle-lock', payload: { isLocked: boolean; reason?: string | null }): void
 }>()
 
 const { t } = useI18n()
@@ -292,5 +325,13 @@ const applyImportedJson = () => {
   if (!importJsonText.value.trim()) return
   emit('import-json', importJsonText.value)
   importModalOpen.value = false
+}
+
+const onToggleLock = () => {
+  const nextLocked = !props.isLocked
+  emit('toggle-lock', {
+    isLocked: nextLocked,
+    reason: nextLocked ? t('strategies.catalog.lock_default_reason') : null,
+  })
 }
 </script>

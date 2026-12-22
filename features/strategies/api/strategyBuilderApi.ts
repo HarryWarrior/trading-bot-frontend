@@ -21,6 +21,7 @@ import type {
 import {
   buildPortableStrategyExportPayload,
   parseImportedStrategyConfigJson,
+  parsePortableStrategyBundleJson,
   serializeStrategyConfigExport,
   toConditionNode,
   toConditionNodeDto,
@@ -52,6 +53,7 @@ import {
 export {
   buildPortableStrategyExportPayload,
   parseImportedStrategyConfigJson,
+  parsePortableStrategyBundleJson,
   serializeStrategyConfigExport,
   toConditionNode,
   toConditionNodeDto,
