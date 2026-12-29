@@ -11,6 +11,13 @@
 - MT5 connection: failed syncs refresh the account status; the admin view loads reactively; link/sync/unlink are guarded against double runs.
 - Vitest is now real (`npx vitest run`); `npx nuxi typecheck` is clean for app code.
 
+### Added (Spec 020)
+- Multi-Market & Multi-Symbol Strategy Backtesting UI (`features/strategies/`, `features/help/`, `pages/strategies/index.vue`):
+  - Added `BatchStatus`, `AssetClass`, `SpecSource`, `CreateBacktestBatchInput`, `BatchSymbolItem`, `NormalizedEquitySeries`, `BacktestBatchAggregate`, `BacktestBatchSummary`, `BacktestBatchDetail` types (`types/index.ts`), `backtesterApi` batch endpoints (`createBatch`, `listBatches`, `getBatch`, `setBatchFavorite`), reactive `batches` / `selectedBatch` state & cancellable batch polling in `useStrategiesStore` / `useStrategies` (cleared on `reset()`).
+  - Added `MultiMarketSymbolPicker.vue` (`1..20` symbols, quick market groups FX Majors/Metals/Indices/Crypto, stored candle readiness badges, 1-click **Sync Missing from MT5**, and automatic MT5 `BridgeSymbolSpec` override detection vs `Default Spec` badge).
+  - Added `MultiMarketComparisonPanel.vue` (live batch progress bar, 5-KPI aggregate strip, Plotly normalized `% return` overlay chart + **Equal-Weight Composite** curve, sortable cross-market comparison matrix with `<StrategyChartVisual>` thumbnails, per-symbol failure details, and 1-click **Inspect Trades** → Spec `010` / **Deploy Demo** → Spec `016`).
+  - Wired **Single Market / Multi-Market** mode switcher in `BacktestRunPanel.vue` & `pages/strategies/index.vue`, strict EN/ES i18n keys (`strategies.multimarket.*`), Spec `011` glossary topic `multi_market_backtest`, and Vitest unit/component coverage (`multiMarketBacktestApi.spec.ts`, `MultiMarketBacktestComponents.spec.ts`).
+
 ### Added (Spec 019 & Spec 020 Draft)
 - Institutional UI Design System, `transitions.dev` Motion & Atmospheric Trading Visuals (`assets/css/`, `components/Common/`, `layouts/`, `pages/`, `features/strategies/`):
   - Added `assets/css/transitions.css` sourced from `Jakubantalik/transitions.dev` (`--duration-*`, `--ease-*`, `--distance-*`, `--scale-*`, `--blur-*`, semantic `--motion-*` layer, `t-press`, `t-modal`, `t-dropdown`, `t-icon-swap`, `t-tooltip`, `t-error-shake`, `t-panel-slide`, `t-number-pop`, `t-skeleton`, with `@media (prefers-reduced-motion: reduce)` guards).

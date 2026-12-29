@@ -91,6 +91,8 @@ function compileSfc(source: string, id: string, extra: Record<string, unknown> =
     if (dep === './BacktestCostSensitivityPanel.vue') return { template: '<div />' }
     if (dep === './BacktestPeriodStabilityTable.vue') return { template: '<div />' }
     if (dep === './BacktestTradeInspectorDrawer.vue') return { template: '<div />' }
+    if (dep === './MultiMarketSymbolPicker.vue') return { template: '<div />' }
+    if (dep === './MultiMarketComparisonPanel.vue') return { template: '<div />' }
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub
     throw new Error(`Unexpected import in ${id}: ${dep}`)
