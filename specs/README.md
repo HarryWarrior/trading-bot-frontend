@@ -26,4 +26,4 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 017 | Autonomous Strategy Self-Exploration & Continuous Improvement UI | draft | [design](017-continuous-strategy-evolution-ui/design.md) | `specs/017-continuous-strategy-evolution/` |
 | 018 | Hardened Real-Money Live Execution, Cross-Account Promotion & Legal Disclaimer UI | done | [design](018-live-real-money-execution-ui/design.md), [plan](018-live-real-money-execution-ui/plan.md) | `specs/018-live-real-money-execution-and-disclaimer/` |
 | 019 | Institutional UI Design System, `transitions.dev` Motion & Atmospheric Trading Visuals | done | [design](019-ui-design-system-and-motion/design.md), [plan](019-ui-design-system-and-motion/plan.md) | none (frontend design system) |
-| 020 | Multi-Market & Multi-Symbol Strategy Backtesting UI | draft | [design](020-multi-market-backtesting-ui/design.md) | `specs/020-multi-market-backtesting/` *(planned)* |
+| 020 | Multi-Market & Multi-Symbol Strategy Backtesting UI | done | [design](020-multi-market-backtesting-ui/design.md), [plan](020-multi-market-backtesting-ui/plan.md) | `specs/020-multi-market-backtesting/` |

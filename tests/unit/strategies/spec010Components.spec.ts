@@ -115,6 +115,8 @@ function compileSfc(source: string, id: string) {
     if (dep === './BacktestCostSensitivityPanel.vue') return BacktestCostSensitivityPanel
     if (dep === './BacktestPeriodStabilityTable.vue') return BacktestPeriodStabilityTable
     if (dep === './BacktestTradeInspectorDrawer.vue') return BacktestTradeInspectorDrawer
+    if (dep === './MultiMarketSymbolPicker.vue') return { template: '<div data-testid="multi-market-symbol-picker" />' }
+    if (dep === './MultiMarketComparisonPanel.vue') return { template: '<div data-testid="multi-market-comparison-panel" />' }
     throw new Error(`Unexpected import in ${id}: ${dep}`)
   }
   const fn = new Function('require', 'module', 'exports', js)

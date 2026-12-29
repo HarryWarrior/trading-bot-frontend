@@ -1316,6 +1316,30 @@ export const HELP_TOPICS: readonly HelpTopicEntry[] = [
       es: 'Tras alcanzar maxDailyLossUsd o que otro bot desarme 111@Broker-Real, la tarjeta muestra el aviso y exige pulsar Reanudar Live manualmente.',
     },
   },
+  {
+    id: 'multi_market_backtest',
+    category: 'strategies',
+    title: {
+      en: 'Multi-Market Backtest & Equal-Weight Composite',
+      es: 'Backtest Multimercado y Compuesta Equal-Weight',
+    },
+    summary: {
+      en: 'Runs one strategy version across multiple symbols with asset-class contract specs, comparing normalized % return curves and pass rate (trades ≥ 10, net profit > 0, PF ≥ 1.15).',
+      es: 'Ejecuta una misma versión de estrategia en múltiples símbolos con especificaciones por clase de activo, comparando curvas en % de retorno y tasa de aprobación (trades ≥ 10, ganancia neta > 0, PF ≥ 1.15).',
+    },
+    whyItMatters: {
+      en: 'Testing across unrelated markets exposes single-ticker overfitting and identifies which instruments genuinely fit the strategy edge before deploying to MT5 Demo.',
+      es: 'Probar en varios mercados descubre el sobreajuste a un solo activo e identifica en qué instrumentos realmente funciona la ventaja antes de desplegar en MT5 Demo.',
+    },
+    formula: {
+      en: 'Composite(t) = (1 / N) · Σ ((Equity_i(t) − InitialBalance) / InitialBalance × 100)',
+      es: 'Compuesta(t) = (1 / N) · Σ ((Equity_i(t) − BalanceInicial) / BalanceInicial × 100)',
+    },
+    example: {
+      en: 'Passing 3 of 4 symbols (EURUSD, GBPUSD, XAUUSD) while NAS100 fails signals strong FX/metals robustness and warns against running on indices.',
+      es: 'Aprobar 3 de 4 símbolos (EURUSD, GBPUSD, XAUUSD) mientras NAS100 falla indica buena solidez en FX/metales y advierte no operarla en índices.',
+    },
+  },
 ]
 
 export const HELP_TOPIC_IDS: readonly HelpTopicId[] = HELP_TOPICS.map((t) => t.id)

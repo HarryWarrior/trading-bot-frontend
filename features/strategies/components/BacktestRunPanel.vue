@@ -3,16 +3,47 @@
     <div data-help-id="strategies-backtest" class="dub-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 class="text-section-title text-zinc-950 dark:text-zinc-50">
             {{ t('strategies.backtest.title') }}
           </h2>
           <AppHelpTooltip v-bind="getTooltipProps('in_sample_bias')" @learn-more="openGlossary" />
           <AppHelpTooltip v-bind="getTooltipProps('is_oos_split')" @learn-more="openGlossary" />
           <AppHelpTooltip v-bind="getTooltipProps('embargo_bars')" @learn-more="openGlossary" />
+          <AppHelpTooltip v-bind="getTooltipProps('multi_market_backtest')" @learn-more="openGlossary" />
         </div>
-        <span class="text-xs text-zinc-500 dark:text-zinc-400">
-          {{ candleSymbols.length }} candle sets stored
-        </span>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="inline-flex items-center p-0.5 rounded-lg border border-zinc-200/80 dark:border-white/[0.1] bg-zinc-100/80 dark:bg-white/[0.05]">
+            <button
+              type="button"
+              data-testid="backtest-mode-single"
+              :class="[
+                't-press px-2.5 py-1 text-caption font-semibold rounded-md cursor-pointer',
+                backtestMode === 'single'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-subtle'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200',
+              ]"
+              @click="backtestMode = 'single'"
+            >
+              {{ t('strategies.multimarket.mode_single') }}
+            </button>
+            <button
+              type="button"
+              data-testid="backtest-mode-multi"
+              :class="[
+                't-press px-2.5 py-1 text-caption font-semibold rounded-md cursor-pointer',
+                backtestMode === 'multi'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-subtle'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200',
+              ]"
+              @click="backtestMode = 'multi'"
+            >
+              {{ t('strategies.multimarket.mode_multi') }}
+            </button>
+          </div>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">
+            {{ candleSymbols.length }} candle sets stored
+          </span>
+        </div>
       </div>
 
       <!-- Optional Curated Risk Presets -->
@@ -58,7 +89,7 @@
               </option>
             </select>
           </div>
-          <AppInput :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
+          <AppInput v-if="backtestMode === 'single'" :model-value="symbol" label="Symbol" @update:model-value="onSymbolInput" />
           <AppInput :model-value="timeframe" label="Timeframe" @update:model-value="onTimeframeInput" />
           <div class="md:col-span-2">
             <AppInput v-model="initialBalance" type="number" step="any" label="Initial Balance" />
@@ -70,10 +101,30 @@
             <AppInput :model-value="endDate" type="date" :label="t('strategies.backtest.end_date')" @update:model-value="onEndDateInput" />
           </div>
           <div class="md:col-span-2 flex items-end">
-            <AppButton type="submit" variant="primary" :loading="runningAction" :disabled="!selectedStrategyId">
-              {{ t('strategies.backtest.run_btn') }}
+            <AppButton
+              type="submit"
+              variant="primary"
+              data-testid="run-backtest-submit-btn"
+              :loading="runningAction"
+              :disabled="!selectedStrategyId || (backtestMode === 'multi' && multiSymbols.length === 0)"
+            >
+              {{ backtestMode === 'multi' ? t('strategies.multimarket.run_batch_btn') : t('strategies.backtest.run_btn') }}
             </AppButton>
           </div>
+        </div>
+
+        <MultiMarketSymbolPicker
+          v-if="backtestMode === 'multi'"
+          v-model="multiSymbols"
+          :timeframe="timeframe"
+          :candle-symbols="candleSymbols"
+          :bridge-specs="bridgeSpecs"
+          :syncing-candles="syncingCandles"
+          :can-sync-candles="Boolean(timeframe.trim() && startDate.trim() && endDate.trim())"
+          @sync-missing="submitSyncMissingMarkets"
+        />
+
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div class="md:col-span-6 flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 mr-1">
               {{ t('strategies.backtest.date_presets') }}:
@@ -218,6 +269,17 @@
       >
         {{ candleSyncMessage }}
       </div>
+
+      <MultiMarketComparisonPanel
+        v-if="selectedBatch && backtestMode === 'multi'"
+        :batch="selectedBatch"
+        :batches="batches"
+        :running-action="runningAction"
+        @inspect-run="$emit('inspect-run', $event)"
+        @deploy-demo-run="$emit('deploy-demo-run', $event)"
+        @select-batch="$emit('inspect-batch', $event)"
+        @toggle-batch-favorite="$emit('toggle-batch-favorite', $event)"
+      />
 
       <div v-if="candleSymbols.length > 0" class="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
         <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">
@@ -634,10 +696,13 @@ import {
   type BacktestDatePreset,
 } from '../composables/strategyView'
 import type {
+  BacktestBatchDetail,
+  BacktestBatchSummary,
   BacktestRunDetail,
   BacktestRunSummary,
   BacktestTrade,
   CandleSymbolInfo,
+  CreateBacktestBatchInput,
   CreateBacktestRunInput,
   Deployment,
   ExecutionGuards,
@@ -654,6 +719,7 @@ import type {
   UserStrategy,
   ValidationConfig,
 } from '../types'
+import type { BridgeSymbolSpec } from '~/features/mt5-connection'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
 import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
 import BacktestRiskConfigForm from './BacktestRiskConfigForm.vue'
@@ -663,6 +729,8 @@ import BacktestBenchmarkChart from './BacktestBenchmarkChart.vue'
 import BacktestCostSensitivityPanel from './BacktestCostSensitivityPanel.vue'
 import BacktestPeriodStabilityTable from './BacktestPeriodStabilityTable.vue'
 import BacktestTradeInspectorDrawer from './BacktestTradeInspectorDrawer.vue'
+import MultiMarketSymbolPicker from './MultiMarketSymbolPicker.vue'
+import MultiMarketComparisonPanel from './MultiMarketComparisonPanel.vue'
 
 const props = withDefaults(defineProps<{
   strategies: UserStrategy[]
@@ -671,6 +739,9 @@ const props = withDefaults(defineProps<{
   catalog?: StrategyTemplate[]
   runs: BacktestRunSummary[]
   selectedRun: BacktestRunDetail | null
+  batches?: BacktestBatchSummary[]
+  selectedBatch?: BacktestBatchDetail | null
+  bridgeSpecs?: BridgeSymbolSpec[]
   selectedRunTrades: BacktestTrade[]
   selectedRunTradesPagination?: PageMeta | null
   loadingRunTrades?: boolean
@@ -690,6 +761,9 @@ const props = withDefaults(defineProps<{
   selectedStrategy: null,
   selectedVersions: () => [],
   catalog: () => [],
+  batches: () => [],
+  selectedBatch: null,
+  bridgeSpecs: () => [],
   deployments: () => [],
   selectedRunTradesPagination: null,
   loadingRunTrades: false,
@@ -706,6 +780,11 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'run-backtest', payload: CreateBacktestRunInput): void
+  (e: 'run-multi-market', payload: CreateBacktestBatchInput): void
+  (e: 'inspect-batch', batchId: string): void
+  (e: 'toggle-batch-favorite', payload: { batchId: string; isFavorite: boolean }): void
+  (e: 'sync-missing-markets', payload: { symbols: string[]; timeframe: string; startDate: string; endDate: string }): void
+  (e: 'deploy-demo-run', runId: string): void
   (e: 'inspect-run', runId: string): void
   (e: 'load-trades-page', payload: { runId: string; page: number; pageSize: number }): void
   (e: 'toggle-favorite', payload: { runId: string; isFavorite: boolean }): void
@@ -746,6 +825,8 @@ const pendingVersionSave = ref<{
   previousTopId: string | null
 } | null>(null)
 
+const backtestMode = ref<'single' | 'multi'>('single')
+const multiSymbols = ref<string[]>(['EURUSD', 'XAUUSD'])
 const symbol = ref('EURUSD')
 const timeframe = ref('M15')
 const initialBalance = ref('5000')
@@ -1278,9 +1359,58 @@ const submitSyncCandles = () => {
   })
 }
 
+const submitSyncMissingMarkets = (symbols: string[]) => {
+  if (!symbols.length || !timeframe.value.trim() || !startDate.value.trim() || !endDate.value.trim()) return
+  emit('sync-missing-markets', {
+    symbols,
+    timeframe: timeframe.value.trim().toUpperCase(),
+    startDate: startDate.value.trim(),
+    endDate: endDate.value.trim(),
+  })
+}
+
+const resolvePerSymbolSpecs = (symbols: string[]): Record<string, Partial<SymbolSpecOverride>> | undefined => {
+  const out: Record<string, Partial<SymbolSpecOverride>> = {}
+  for (const sym of symbols) {
+    const upper = sym.toUpperCase()
+    const match = props.bridgeSpecs.find((s) => {
+      const clean = s.symbol.toUpperCase().replace(/[#M._]+$/g, '')
+      return s.symbol.toUpperCase() === upper || clean === upper
+    })
+    if (match) {
+      out[upper] = {
+        tickSize: match.tickSize,
+        lotStep: match.volumeStep,
+        minLot: match.volumeMin,
+        maxLot: match.volumeMax,
+        contractSize: match.contractSize,
+      }
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 const submitBacktest = () => {
   if (!selectedStrategyId.value) return
   const cleanedParams = cleanNumericParams(strategyParams.value)
+  if (backtestMode.value === 'multi') {
+    if (multiSymbols.value.length === 0) return
+    emit('run-multi-market', {
+      strategyId: selectedStrategyId.value,
+      strategyVersionId: selectedVersionId.value || null,
+      symbols: multiSymbols.value.map((s) => s.trim().toUpperCase()),
+      timeframe: timeframe.value.trim().toUpperCase(),
+      initialBalance: Number(initialBalance.value) || 5000,
+      startDate: startDate.value.trim() || null,
+      endDate: endDate.value.trim() || null,
+      paramsOverride: Object.keys(cleanedParams).length > 0 ? cleanedParams : undefined,
+      riskConfig: riskConfig.value,
+      executionGuards: executionGuards.value,
+      validationConfig: validationConfig.value,
+      perSymbolSpecs: resolvePerSymbolSpecs(multiSymbols.value),
+    })
+    return
+  }
   emit('run-backtest', {
     strategyId: selectedStrategyId.value,
     strategyVersionId: selectedVersionId.value || null,

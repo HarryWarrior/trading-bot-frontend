@@ -8,6 +8,8 @@ import { backtesterApi } from '../api/backtesterApi'
 import { executionApi } from '../api/executionApi'
 import { buildTradeContextCacheKey } from '../composables/strategyView'
 import type {
+  BacktestBatchDetail,
+  BacktestBatchSummary,
   BacktestRunDetail,
   BacktestRunSummary,
   BacktestTrade,
@@ -16,6 +18,7 @@ import type {
   CandleSymbolInfo,
   CandleSyncJob,
   ClampEvent,
+  CreateBacktestBatchInput,
   CreateBacktestRunInput,
   CreateDeploymentInput,
   CreateFromBacktestInput,
@@ -72,6 +75,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
   const candleSymbols = ref<CandleSymbolInfo[]>([])
   const runs = ref<BacktestRunSummary[]>([])
   const selectedRun = ref<BacktestRunDetail | null>(null)
+  const batches = ref<BacktestBatchSummary[]>([])
+  const selectedBatch = ref<BacktestBatchDetail | null>(null)
   const selectedRunTrades = ref<BacktestTrade[]>([])
   const selectedRunTradesPagination = ref<PageMeta | null>(null)
   const loadingRunTrades = ref(false)
@@ -120,6 +125,9 @@ export const useStrategiesStore = defineStore('strategies', () => {
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let activePollRunId: string | null = null
   let pollToken = 0
+  let batchPollTimer: ReturnType<typeof setTimeout> | null = null
+  let activePollBatchId: string | null = null
+  let batchPollToken = 0
   let syncPollTimer: ReturnType<typeof setTimeout> | null = null
   let activeSyncCommandId: string | null = null
   let syncPollToken = 0
@@ -149,6 +157,15 @@ export const useStrategiesStore = defineStore('strategies', () => {
     syncingCandles.value = false
   }
 
+  const stopBatchPolling = () => {
+    batchPollToken += 1
+    activePollBatchId = null
+    if (batchPollTimer !== null) {
+      clearTimeout(batchPollTimer)
+      batchPollTimer = null
+    }
+  }
+
   const stopBacktestPolling = () => {
     pollToken += 1
     activePollRunId = null
@@ -156,7 +173,17 @@ export const useStrategiesStore = defineStore('strategies', () => {
       clearTimeout(pollTimer)
       pollTimer = null
     }
+    stopBatchPolling()
     stopCandleSyncPolling()
+  }
+
+  const upsertBatch = (batch: BacktestBatchSummary) => {
+    const idx = batches.value.findIndex((b) => b.id === batch.id)
+    if (idx >= 0) {
+      batches.value = batches.value.map((b, i) => (i === idx ? batch : b))
+    } else {
+      batches.value = [batch, ...batches.value]
+    }
   }
 
   const upsertRun = (run: BacktestRunSummary) => {
@@ -311,6 +338,14 @@ export const useStrategiesStore = defineStore('strategies', () => {
       candleSymbols.value = symbols
       deployments.value = depPage.items
       capabilities.value = caps
+      if (typeof backtesterApi.listBatches === 'function') {
+        try {
+          const batchPage = await backtesterApi.listBatches(1, 20)
+          batches.value = batchPage.items
+        } catch {
+          // Optional endpoint on older backends; keep workspace usable
+        }
+      }
     } catch (err) {
       recordError(err)
     } finally {
@@ -641,6 +676,112 @@ export const useStrategiesStore = defineStore('strategies', () => {
     }
   }
 
+  const loadBatches = async (strategyId?: string | null, favoritesOnly = false) => {
+    try {
+      const page = await backtesterApi.listBatches(1, 25, strategyId, favoritesOnly)
+      batches.value = page.items
+      return page.items
+    } catch (err) {
+      recordError(err)
+      return []
+    }
+  }
+
+  const pollBatchStatus = async (batchId: string, ticks = 0) => {
+    const myToken = batchPollToken
+    if (activePollBatchId !== batchId) return
+    try {
+      const detail = await backtesterApi.getBatch(batchId)
+      if (myToken !== batchPollToken || activePollBatchId !== batchId) return
+      selectedBatch.value = detail
+      upsertBatch(detail)
+      if (isActiveRunStatus(detail.status) && ticks < MAX_POLL_TICKS) {
+        batchPollTimer = setTimeout(() => {
+          void pollBatchStatus(batchId, ticks + 1)
+        }, POLL_INTERVAL_MS)
+      } else {
+        activePollBatchId = null
+        batchPollTimer = null
+        if (typeof backtesterApi.listRuns === 'function') {
+          try {
+            const runPage = await backtesterApi.listRuns(1, 50, false)
+            for (const r of runPage.items) upsertRun(r)
+          } catch {
+            // Non-blocking refresh of child runs
+          }
+        }
+      }
+    } catch (err) {
+      if (myToken !== batchPollToken) return
+      recordError(err)
+      stopBatchPolling()
+    }
+  }
+
+  const runMultiMarketBacktest = async (payload: CreateBacktestBatchInput) => {
+    runningAction.value = true
+    clearError()
+    try {
+      stopBatchPolling()
+      const created = await backtesterApi.createBatch(payload)
+      selectedBatch.value = created
+      upsertBatch(created)
+      if (isActiveRunStatus(created.status)) {
+        activePollBatchId = created.id
+        const myToken = ++batchPollToken
+        batchPollTimer = setTimeout(() => {
+          if (myToken === batchPollToken) {
+            void pollBatchStatus(created.id, 1)
+          }
+        }, POLL_INTERVAL_MS)
+      }
+      return created
+    } catch (err) {
+      recordError(err)
+      return null
+    } finally {
+      runningAction.value = false
+    }
+  }
+
+  const inspectBatch = async (batchId: string) => {
+    clearError()
+    try {
+      stopBatchPolling()
+      const detail = await backtesterApi.getBatch(batchId)
+      selectedBatch.value = detail
+      upsertBatch(detail)
+      if (isActiveRunStatus(detail.status)) {
+        activePollBatchId = detail.id
+        const myToken = ++batchPollToken
+        batchPollTimer = setTimeout(() => {
+          if (myToken === batchPollToken) {
+            void pollBatchStatus(detail.id, 1)
+          }
+        }, POLL_INTERVAL_MS)
+      }
+      return detail
+    } catch (err) {
+      recordError(err)
+      return null
+    }
+  }
+
+  const toggleBatchFavorite = async (batchId: string, isFavorite: boolean) => {
+    clearError()
+    try {
+      const updated = await backtesterApi.setBatchFavorite(batchId, isFavorite)
+      upsertBatch(updated)
+      if (selectedBatch.value?.id === batchId) {
+        selectedBatch.value = updated
+      }
+      return updated
+    } catch (err) {
+      recordError(err)
+      return null
+    }
+  }
+
   const reset = () => {
     stopBacktestPolling()
     clearTradeInspector()
@@ -651,6 +792,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     candleSymbols.value = []
     runs.value = []
     selectedRun.value = null
+    batches.value = []
+    selectedBatch.value = null
     selectedRunTrades.value = []
     selectedRunTradesPagination.value = null
     loadingRunTrades.value = false
@@ -1124,6 +1267,8 @@ export const useStrategiesStore = defineStore('strategies', () => {
     candleSymbols,
     runs,
     selectedRun,
+    batches,
+    selectedBatch,
     selectedRunTrades,
     selectedRunTradesPagination,
     loadingRunTrades,
@@ -1173,6 +1318,10 @@ export const useStrategiesStore = defineStore('strategies', () => {
     syncCandlesFromMt5,
     runBacktest,
     inspectRun,
+    loadBatches,
+    runMultiMarketBacktest,
+    inspectBatch,
+    toggleBatchFavorite,
     loadRunTradesPage,
     toggleRunFavorite,
     loadRunBenchmarks,
