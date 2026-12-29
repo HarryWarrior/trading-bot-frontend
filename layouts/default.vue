@@ -1,29 +1,33 @@
 <template>
-  <div class="min-h-screen flex flex-col">
-    <template v-if="isAuthenticated">
-      <AppHeader
-        :user-name="user?.name"
-        :user-email="user?.email"
-        :user-role="roleLabel"
-        :user-initials="initials"
-        @sign-out="handleSignOut"
-      >
-        <template #actions>
-          <HelpHeaderTrigger />
-          <GlobalKillSwitchControl />
-        </template>
-      </AppHeader>
-      <div class="flex flex-1">
-        <AppSidebar />
-        <main class="flex-1 min-w-0">
-          <slot />
-        </main>
+  <div class="relative min-h-screen flex flex-col">
+    <AppAmbientBackground variant="workspace" />
+
+    <div class="relative z-10 min-h-screen flex flex-col">
+      <template v-if="isAuthenticated">
+        <AppHeader
+          :user-name="user?.name"
+          :user-email="user?.email"
+          :user-role="roleLabel"
+          :user-initials="initials"
+          @sign-out="handleSignOut"
+        >
+          <template #actions>
+            <HelpHeaderTrigger />
+            <GlobalKillSwitchControl />
+          </template>
+        </AppHeader>
+        <div class="flex flex-1">
+          <AppSidebar />
+          <main class="flex-1 min-w-0">
+            <slot />
+          </main>
+        </div>
+        <HelpGlossaryDrawer />
+        <HelpTutorialTour />
+      </template>
+      <div v-else class="flex-1 flex items-center justify-center text-body text-zinc-500">
+        {{ t('auth.session.loading') }}
       </div>
-      <HelpGlossaryDrawer />
-      <HelpTutorialTour />
-    </template>
-    <div v-else class="flex-1 flex items-center justify-center text-sm text-zinc-500">
-      {{ t('auth.session.loading') }}
     </div>
   </div>
 </template>

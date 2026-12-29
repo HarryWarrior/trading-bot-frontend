@@ -1,18 +1,18 @@
 <template>
-  <div class="max-w-4xl mx-auto p-6 sm:p-10 space-y-10">
+  <div class="max-w-4xl mx-auto p-6 md:p-8 space-y-8">
     <section class="space-y-6">
-      <div class="border-b border-zinc-200 dark:border-zinc-800 pb-5">
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{ t('mt5b.title') }}</h1>
-        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">{{ t('mt5b.subtitle') }}</p>
-      </div>
+      <header class="border-b border-zinc-200/70 dark:border-white/[0.08] pb-6 space-y-1">
+        <h1 class="text-page-title text-zinc-950 dark:text-zinc-50">{{ t('mt5b.title') }}</h1>
+        <p class="text-caption text-zinc-500 dark:text-zinc-400">{{ t('mt5b.subtitle') }}</p>
+      </header>
       <HelpFirstVisitBanner route-key="mt5" />
       <Mt5BridgePanel />
     </section>
 
-    <section class="space-y-6 pt-6 border-t-2 border-dashed border-zinc-200 dark:border-zinc-800">
-      <div>
-        <h2 class="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{{ t('mt5b.legacy.title') }}</h2>
-        <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">{{ t('mt5b.legacy.subtitle') }}</p>
+    <section class="space-y-6 pt-6 border-t border-dashed border-zinc-200/80 dark:border-white/[0.1]">
+      <div class="space-y-1">
+        <h2 class="text-section-title text-zinc-950 dark:text-zinc-50">{{ t('mt5b.legacy.title') }}</h2>
+        <p class="text-caption text-zinc-500 dark:text-zinc-400">{{ t('mt5b.legacy.subtitle') }}</p>
       </div>
       <Mt5ConnectionPanel />
     </section>

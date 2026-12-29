@@ -7,6 +7,7 @@ import * as Lucide from 'lucide-vue-next'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { transformSync } from 'esbuild'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
+import * as strategyViewModule from '~/features/strategies/composables/strategyView'
 import type { BacktestRunDetail, BacktestRunSummary, Deployment, UserStrategy } from '~/features/strategies/types'
 
 const root = join(__dirname, '..', '..', '..')
@@ -73,13 +74,16 @@ function compileSfc(source: string, id: string, extra: Record<string, unknown> =
       }
     }
     if (dep === '../composables/strategyView') {
-      return require(join(root, 'features', 'strategies', 'composables', 'strategyView.ts'))
+      return strategyViewModule
     }
     if (dep === 'plotly.js-dist-min') {
       return { react: vi.fn(), purge: vi.fn() }
     }
     if (dep === './StrategyPipelineStepper.vue') return extra.StrategyPipelineStepper ?? StrategyPipelineStepper
     if (dep === './StrategyPresetSelector.vue') return { template: '<div />' }
+    if (dep === './StrategyChartVisual.vue') {
+      return { props: ['archetype', 'variant', 'outcome'], template: '<div data-testid="strategy-chart-visual" />' }
+    }
     if (dep === './BacktestRiskConfigForm.vue') return { template: '<div />' }
     if (dep === './BacktestHistoryPanel.vue') return extra.BacktestHistoryPanel ?? BacktestHistoryPanel
     if (dep === './BacktestValidationSummary.vue') return { template: '<div />' }

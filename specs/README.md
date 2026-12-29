@@ -2,7 +2,7 @@
 
 Workflow: [`.agents/rules/docs-and-specs.md`](../.agents/rules/docs-and-specs.md). Numbers are shared
 with `Trading-bot-backend`, whose design of the same number is the source of truth for intent.
-**Next free number: 019.**
+**Next free number: 021.**
 
 | # | Title | Status | Frontend | Backend counterpart |
 |---|---|---|---|---|
@@ -25,3 +25,5 @@ with `Trading-bot-backend`, whose design of the same number is the source of tru
 | 016 | Universal Strategy-to-Broker-Demo Execution & Drift Monitor UI | done | [design](016-broker-demo-execution-ui/design.md), [plan](016-broker-demo-execution-ui/plan.md) | `specs/016-broker-demo-execution-and-parity/` |
 | 017 | Autonomous Strategy Self-Exploration & Continuous Improvement UI | draft | [design](017-continuous-strategy-evolution-ui/design.md) | `specs/017-continuous-strategy-evolution/` |
 | 018 | Hardened Real-Money Live Execution, Cross-Account Promotion & Legal Disclaimer UI | done | [design](018-live-real-money-execution-ui/design.md), [plan](018-live-real-money-execution-ui/plan.md) | `specs/018-live-real-money-execution-and-disclaimer/` |
+| 019 | Institutional UI Design System, `transitions.dev` Motion & Atmospheric Trading Visuals | done | [design](019-ui-design-system-and-motion/design.md), [plan](019-ui-design-system-and-motion/plan.md) | none (frontend design system) |
+| 020 | Multi-Market & Multi-Symbol Strategy Backtesting UI | draft | [design](020-multi-market-backtesting-ui/design.md) | `specs/020-multi-market-backtesting/` *(planned)* |

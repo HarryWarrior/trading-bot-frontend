@@ -7,6 +7,8 @@ import * as Lucide from 'lucide-vue-next'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { transformSync } from 'esbuild'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
+import * as strategyViewModule from '~/features/strategies/composables/strategyView'
+import * as errorBannerModule from '~/composables/errorBanner'
 import { HELP_GLOSSARY, HELP_TOPICS } from '~/features/help'
 import {
   createDefaultExecutionGuards,
@@ -81,7 +83,7 @@ function compileSfc(source: string, id: string) {
       }
     }
     if (dep === '../composables/strategyView') {
-      return require(join(root, 'features', 'strategies', 'composables', 'strategyView.ts'))
+      return strategyViewModule
     }
     if (dep === 'plotly.js-dist-min') {
       return { react: plotlyReactMock, purge: plotlyPurgeMock }
@@ -96,12 +98,15 @@ function compileSfc(source: string, id: string) {
       }
     }
     if (dep === '~/composables/errorBanner') {
-      return require(join(root, 'composables', 'errorBanner.ts'))
+      return errorBannerModule
     }
     if (dep === './AppButton.vue') return AppButtonStub
     if (dep === './AppBadge.vue') return AppBadgeStub
     if (dep === './AppTooltip.vue') return { template: '<span />' }
     if (dep === './StrategyPresetSelector.vue') return StrategyPresetSelector
+    if (dep === './StrategyChartVisual.vue') {
+      return { props: ['archetype', 'variant', 'outcome'], template: '<div data-testid="strategy-chart-visual" />' }
+    }
     if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
     if (dep === './BacktestRiskConfigForm.vue') return BacktestRiskConfigForm
     if (dep === './BacktestHistoryPanel.vue') return BacktestHistoryPanel

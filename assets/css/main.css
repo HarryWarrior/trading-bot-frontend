@@ -7,50 +7,98 @@
   --color-loss: #ef4444;
   --color-neutral: #71717a;
   --color-grid: rgba(39, 39, 42, 0.4);
+
+  /* Spec 019 — 8-point Spatial Grid Tokens */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+  --space-8: 64px;
 }
 
 body {
-  @apply bg-gray-900 text-gray-100 antialiased;
+  @apply bg-background text-foreground dark:bg-background-dark dark:text-foreground-dark antialiased;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer components {
-  /* Universal Action Buttons */
+  /* ========================================================================
+     Spec 019 — 4-Tier Layered Glass System (Vidrio en capas)
+     Tier 0: .glass-canvas   (Shell: Header, Sidebar)
+     Tier 1: .glass-surface  (Cards, KPIs, Panels — also powers .dub-card)
+     Tier 2: .glass-elevated (Dropdowns, Popovers, Auth card, Featured cards)
+     Tier 3: .glass-overlay  (Modals, Drawers, Confirmations)
+     ======================================================================== */
+  .glass-canvas {
+    @apply bg-white/75 dark:bg-zinc-950/70 backdrop-blur-xl border-zinc-200/80 dark:border-white/[0.08];
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+  }
+
+  .glass-surface {
+    @apply border border-zinc-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-zinc-900/65 rounded-2xl shadow-glass-surface dark:shadow-glass-surface-dark;
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    transition:
+      border-color var(--motion-hover-out) ease,
+      background-color var(--motion-hover-out) ease,
+      box-shadow var(--motion-hover-out) ease;
+  }
+
+  .glass-elevated {
+    @apply border border-zinc-200/90 dark:border-white/[0.11] bg-white/90 dark:bg-zinc-900/80 rounded-2xl shadow-glass-elevated dark:shadow-glass-elevated-dark;
+    backdrop-filter: blur(24px) saturate(155%);
+    -webkit-backdrop-filter: blur(24px) saturate(155%);
+  }
+
+  .glass-overlay {
+    @apply border border-zinc-200/95 dark:border-white/[0.13] bg-white/95 dark:bg-zinc-900/90 rounded-2xl shadow-glass-overlay dark:shadow-glass-overlay-dark;
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+  }
+
+  /* Backward-compatible card class mapped onto Tier 1 Layered Glass */
+  .dub-card {
+    @apply glass-surface;
+  }
+
+  /* Universal Action Buttons (transitions.dev t-press applied in AppButton, explicit properties — no transition-all) */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-150 ease-in-out cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
   }
 
   .btn-primary {
-    @apply bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 shadow-sm focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-950;
+    @apply bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 shadow-button-primary focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-950;
   }
 
   .btn-secondary {
-    @apply bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 shadow-sm focus-visible:ring-zinc-400;
+    @apply bg-white/80 dark:bg-zinc-900/75 text-zinc-800 dark:text-zinc-100 border border-zinc-200/90 dark:border-white/[0.1] hover:bg-white dark:hover:bg-zinc-800/85 hover:border-zinc-300 dark:hover:border-white/[0.16] shadow-subtle focus-visible:ring-zinc-400;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700 shadow-sm focus-visible:ring-red-500;
+    @apply bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500 shadow-button-primary focus-visible:ring-red-500;
   }
 
   .btn-success {
-    @apply bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm focus-visible:ring-emerald-500;
+    @apply bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 shadow-button-primary focus-visible:ring-emerald-500;
   }
 
   .btn-warning {
-    @apply bg-amber-500 text-white hover:bg-amber-600 shadow-sm focus-visible:ring-amber-400;
+    @apply bg-amber-500 text-white hover:bg-amber-600 shadow-button-primary focus-visible:ring-amber-400;
   }
 
   .btn-subtle {
-    @apply text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:ring-zinc-400;
-  }
-
-  /* Micro-Border Card */
-  .dub-card {
-    @apply border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 rounded-xl shadow-sm backdrop-blur-sm transition-all duration-150;
+    @apply text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-white/[0.06] focus-visible:ring-zinc-400;
   }
 }
 
 @layer utilities {
+  .tabular-nums-mono {
+    @apply font-mono tabular-nums tracking-tight;
+  }
   .shadow-subtle {
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   }
@@ -58,11 +106,9 @@ body {
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
   }
   .shadow-dropdown {
-    box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+    box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.14), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
   }
   .shadow-modal {
-    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.36);
   }
 }
-
-

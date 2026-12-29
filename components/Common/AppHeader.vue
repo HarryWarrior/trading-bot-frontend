@@ -1,41 +1,50 @@
 <template>
-  <header class="sticky top-0 z-40 w-full h-14 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
+  <header class="glass-canvas sticky top-0 z-40 w-full h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-4">
     <!-- Left: Workspace Selector -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-4">
       <div class="relative">
         <button
           type="button"
-          class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors text-left focus-visible:outline-none"
+          class="t-press flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-zinc-100/80 dark:hover:bg-white/[0.06] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+          :aria-expanded="isWorkspaceMenuOpen"
           @click="isWorkspaceMenuOpen = !isWorkspaceMenuOpen"
         >
-          <div class="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center text-xs font-semibold">
+          <div class="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center text-caption font-semibold shadow-button-primary">
             {{ workspaceName.charAt(0) }}
           </div>
-          <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate max-w-[140px]">
+          <span class="text-body font-semibold text-zinc-900 dark:text-zinc-100 truncate max-w-[144px]">
             {{ workspaceName }}
           </span>
-          <span class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700">
+          <span class="text-micro uppercase px-1.5 py-0.5 rounded bg-zinc-100/90 dark:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-white/[0.1]">
             {{ planBadge }}
           </span>
-          <svg class="w-3.5 h-3.5 text-zinc-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-          </svg>
+          <ChevronDown
+            :class="[
+              'w-3.5 h-3.5 text-zinc-400 transition-transform duration-150',
+              isWorkspaceMenuOpen ? 'rotate-180' : ''
+            ]"
+            aria-hidden="true"
+          />
         </button>
 
-        <!-- Dropdown Menu -->
-        <div
-          v-if="isWorkspaceMenuOpen"
-          class="absolute left-0 mt-1 w-56 p-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-dropdown z-50"
-        >
-          <div class="px-2 py-1.5 text-xs text-zinc-400 font-medium">Workspaces</div>
-          <button
-            class="w-full flex items-center justify-between px-2.5 py-2 text-xs font-medium rounded-lg text-zinc-900 dark:text-zinc-100 bg-zinc-100/80 dark:bg-zinc-800/80 text-left"
-            @click="isWorkspaceMenuOpen = false"
+        <!-- Origin-Aware Dropdown Menu (transitions.dev: t-dropdown) -->
+        <Transition name="t-dropdown">
+          <div
+            v-if="isWorkspaceMenuOpen"
+            data-origin="top-left"
+            class="t-dropdown glass-elevated absolute left-0 mt-2 w-60 p-1.5 z-50"
           >
-            <span>{{ workspaceName }}</span>
-            <span class="text-emerald-500">✓</span>
-          </button>
-        </div>
+            <div class="px-2.5 py-1.5 text-micro uppercase text-zinc-400">Workspaces</div>
+            <button
+              type="button"
+              class="t-press w-full flex items-center justify-between px-3 py-2 text-caption font-medium rounded-xl text-zinc-900 dark:text-zinc-100 bg-zinc-100/80 dark:bg-white/[0.08] text-left"
+              @click="isWorkspaceMenuOpen = false"
+            >
+              <span>{{ workspaceName }}</span>
+              <Check class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
+            </button>
+          </div>
+        </Transition>
       </div>
     </div>
 
@@ -43,14 +52,12 @@
     <div class="hidden md:flex items-center">
       <button
         type="button"
-        class="flex items-center gap-3 w-64 lg:w-80 h-9 px-3 text-xs text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-lg shadow-subtle transition-all cursor-pointer"
+        class="t-press flex items-center gap-3 w-64 lg:w-80 h-10 px-3 text-caption text-zinc-500 dark:text-zinc-400 bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-white/[0.09] hover:border-zinc-300 dark:hover:border-white/[0.16] rounded-xl shadow-subtle cursor-pointer backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
         @click="$emit('open-search')"
       >
-        <svg class="w-3.5 h-3.5 text-zinc-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <span class="flex-1 text-left">Search trades, metrics, models...</span>
-        <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-white dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded">
+        <Search class="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+        <span class="flex-1 text-left truncate">Search trades, metrics, models...</span>
+        <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-white/90 dark:bg-zinc-800/90 text-zinc-500 dark:text-zinc-400 border border-zinc-200/80 dark:border-white/[0.1] rounded">
           ⌘K
         </kbd>
       </button>
@@ -66,7 +73,7 @@
       <!-- Language Toggle -->
       <button
         type="button"
-        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+        class="t-press h-8 px-2.5 text-caption font-semibold rounded-lg border border-zinc-200/90 dark:border-white/[0.1] bg-white/75 dark:bg-zinc-900/70 backdrop-blur-md text-zinc-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-zinc-800/80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
         @click="toggleLanguage"
       >
         {{ currentLocale.toUpperCase() }}
@@ -76,41 +83,48 @@
       <div class="relative">
         <button
           type="button"
-          class="w-8 h-8 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center text-xs font-semibold ring-1 ring-zinc-200 dark:ring-zinc-700 cursor-pointer shadow-subtle"
+          class="t-press t-press--icon w-8 h-8 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center text-caption font-semibold ring-1 ring-zinc-200 dark:ring-white/20 cursor-pointer shadow-button-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
           :aria-label="userEmail || userName || 'User menu'"
+          :aria-expanded="isUserMenuOpen"
           @click="isUserMenuOpen = !isUserMenuOpen"
         >
           {{ userInitials }}
         </button>
-        <div
-          v-if="isUserMenuOpen"
-          class="absolute right-0 mt-2 w-60 p-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-dropdown z-50"
-        >
-          <div class="px-2.5 py-2 space-y-1">
-            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">{{ userName }}</p>
-            <p v-if="userEmail" class="text-xs text-zinc-500 truncate">{{ userEmail }}</p>
-            <span
-              v-if="userRole"
-              class="inline-block text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700"
+
+        <Transition name="t-dropdown">
+          <div
+            v-if="isUserMenuOpen"
+            data-origin="top-right"
+            class="t-dropdown glass-elevated absolute right-0 mt-2 w-64 p-1.5 z-50"
+          >
+            <div class="px-3 py-2 space-y-1 border-b border-zinc-200/70 dark:border-white/[0.08] mb-1">
+              <p class="text-body font-semibold text-zinc-900 dark:text-zinc-50 truncate">{{ userName }}</p>
+              <p v-if="userEmail" class="text-caption text-zinc-500 dark:text-zinc-400 truncate">{{ userEmail }}</p>
+              <span
+                v-if="userRole"
+                class="inline-block text-micro uppercase px-1.5 py-0.5 rounded bg-zinc-100/90 dark:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-white/[0.1]"
+              >
+                {{ userRole }}
+              </span>
+            </div>
+            <NuxtLink
+              to="/activity"
+              class="t-press flex items-center gap-2 w-full text-left px-3 py-2 text-caption font-medium rounded-xl text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-white/[0.06]"
+              @click="isUserMenuOpen = false"
             >
-              {{ userRole }}
-            </span>
+              <Activity class="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+              <span>{{ t('nav.activity') }}</span>
+            </NuxtLink>
+            <button
+              type="button"
+              class="t-press flex items-center gap-2 w-full text-left px-3 py-2 text-caption font-medium rounded-xl text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-white/[0.06]"
+              @click="isUserMenuOpen = false; $emit('sign-out')"
+            >
+              <LogOut class="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+              <span>{{ t('auth.sign_out') }}</span>
+            </button>
           </div>
-          <NuxtLink
-            to="/activity"
-            class="block w-full text-left px-2.5 py-2 text-xs font-medium rounded-lg text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
-            @click="isUserMenuOpen = false"
-          >
-            {{ t('nav.activity') }}
-          </NuxtLink>
-          <button
-            type="button"
-            class="w-full text-left px-2.5 py-2 text-xs font-medium rounded-lg text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
-            @click="isUserMenuOpen = false; $emit('sign-out')"
-          >
-            {{ t('auth.sign_out') }}
-          </button>
-        </div>
+        </Transition>
       </div>
     </div>
   </header>
@@ -118,11 +132,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Activity, Check, ChevronDown, LogOut, Search } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 import AppThemeToggle from './AppThemeToggle.vue'
 
-
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   workspaceName?: string
   planBadge?: string
   userInitials?: string
@@ -130,12 +144,12 @@ const props = withDefaults(defineProps<{
   userEmail?: string
   userRole?: string
 }>(), {
-  workspaceName: "Trading Bot HQ",
-  planBadge: "PRO",
-  userInitials: "?",
-  userName: "",
-  userEmail: "",
-  userRole: ""
+  workspaceName: 'Trading Bot HQ',
+  planBadge: 'PRO',
+  userInitials: '?',
+  userName: '',
+  userEmail: '',
+  userRole: ''
 })
 
 defineEmits<{

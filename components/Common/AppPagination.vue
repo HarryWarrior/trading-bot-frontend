@@ -1,23 +1,22 @@
 <template>
-  <div class="app-pagination">
-    <div class="pagination-info">
-      <span class="text-sm text-gray-400">
-        {{ t('pagination.showing') }} 
-        <span class="font-medium text-white">{{ startIndex }}</span> - 
-        <span class="font-medium text-white">{{ endIndex }}</span> 
-        {{ t('pagination.of') }} 
-        <span class="font-medium text-white">{{ totalItems }}</span>
-      </span>
+  <div class="glass-surface flex flex-wrap items-center justify-between gap-4 py-3 px-4 mt-4">
+    <div class="text-caption text-zinc-500 dark:text-zinc-400">
+      {{ t('pagination.showing') }}
+      <span class="tabular-nums-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ startIndex }}</span>
+      –
+      <span class="tabular-nums-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ endIndex }}</span>
+      {{ t('pagination.of') }}
+      <span class="tabular-nums-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ totalItems }}</span>
     </div>
 
-    <div class="pagination-controls">
+    <div class="flex items-center gap-4 flex-wrap">
       <!-- Page Size Selector -->
-      <div class="page-size-selector">
-        <label class="text-xs text-gray-400 mr-2">{{ t('pagination.rows_per_page') }}:</label>
-        <select 
-          :value="pageSize" 
+      <div class="flex items-center gap-2">
+        <label class="text-caption text-zinc-500 dark:text-zinc-400">{{ t('pagination.rows_per_page') }}:</label>
+        <select
+          :value="pageSize"
+          class="h-8 rounded-lg border border-zinc-200/90 dark:border-white/[0.1] bg-white/80 dark:bg-zinc-950/70 px-2 text-caption tabular-nums-mono text-zinc-800 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer"
           @change="onPageSizeChange"
-          class="select-control"
         >
           <option v-for="size in [10, 20, 50, 100]" :key="size" :value="size">
             {{ size }}
@@ -27,26 +26,30 @@
 
       <!-- Arrow Controls -->
       <div class="flex items-center gap-1">
-        <button 
-          @click="goToPage(currentPage - 1)" 
+        <button
+          type="button"
           :disabled="currentPage <= 1"
-          class="page-btn"
+          class="t-press t-press--icon inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200/90 dark:border-white/[0.1] bg-white/80 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-700 dark:text-zinc-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
           :title="t('pagination.previous')"
+          :aria-label="t('pagination.previous')"
+          @click="goToPage(currentPage - 1)"
         >
-          ←
+          <ChevronLeft class="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <span class="page-indicator">
+        <span class="text-caption tabular-nums-mono text-zinc-600 dark:text-zinc-300 px-2">
           {{ currentPage }} / {{ totalPages || 1 }}
         </span>
 
-        <button 
-          @click="goToPage(currentPage + 1)" 
+        <button
+          type="button"
           :disabled="currentPage >= totalPages"
-          class="page-btn"
+          class="t-press t-press--icon inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200/90 dark:border-white/[0.1] bg-white/80 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-700 dark:text-zinc-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
           :title="t('pagination.next')"
+          :aria-label="t('pagination.next')"
+          @click="goToPage(currentPage + 1)"
         >
-          →
+          <ChevronRight class="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -55,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { useI18n } from '~/composables/useI18n'
 
 const { t } = useI18n()
@@ -100,25 +104,3 @@ const onPageSizeChange = (event: Event) => {
   emit('change', { page: 1, pageSize: newSize })
 }
 </script>
-
-<style scoped>
-.app-pagination {
-  @apply flex flex-wrap items-center justify-between gap-4 py-3 px-4 bg-gray-800/80 border border-gray-700/60 rounded-lg mt-4;
-}
-
-.pagination-controls {
-  @apply flex items-center gap-4 flex-wrap;
-}
-
-.select-control {
-  @apply bg-gray-700 text-white text-xs rounded px-2 py-1 border border-gray-600 focus:outline-none focus:border-blue-500 cursor-pointer;
-}
-
-.page-btn {
-  @apply px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:cursor-not-allowed text-white text-sm font-bold rounded transition border border-gray-600 cursor-pointer;
-}
-
-.page-indicator {
-  @apply text-xs font-mono text-gray-300 px-2;
-}
-</style>
