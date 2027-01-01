@@ -8,6 +8,8 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import { transformSync } from 'esbuild'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
 import { mt5Messages } from '~/features/mt5-connection/composables/messages'
+import * as strategyViewModule from '~/features/strategies/composables/strategyView'
+import * as bridgeViewModule from '~/features/mt5-connection/composables/bridgeView'
 import type { Deployment, ParityDriftReport, RiskConfig } from '~/features/strategies/types'
 
 const root = join(__dirname, '..', '..', '..')
@@ -66,10 +68,10 @@ function compileSfc(source: string, id: string, extra: Record<string, unknown> =
       }
     }
     if (dep === '../composables/strategyView') {
-      return require(join(root, 'features', 'strategies', 'composables', 'strategyView.ts'))
+      return strategyViewModule
     }
     if (dep === '../composables/bridgeView') {
-      return require(join(root, 'features', 'mt5-connection', 'composables', 'bridgeView.ts'))
+      return bridgeViewModule
     }
     if (dep === '../stores/strategies') {
       return {

@@ -83,6 +83,9 @@
       :catalog="catalog"
       :runs="runs"
       :selected-run="selectedRun"
+      :batches="batches"
+      :selected-batch="selectedBatch"
+      :bridge-specs="allBridgeSpecs"
       :selected-run-trades="selectedRunTrades"
       :selected-run-trades-pagination="selectedRunTradesPagination"
       :loading-run-trades="loadingRunTrades"
@@ -99,6 +102,11 @@
       :syncing-candles="syncingCandles"
       :candle-sync-message="candleSyncMessage"
       @run-backtest="onRunBacktest"
+      @run-multi-market="onRunMultiMarket"
+      @inspect-batch="inspectBatch"
+      @toggle-batch-favorite="onToggleBatchFavorite"
+      @sync-missing-markets="onSyncMissingMarkets"
+      @deploy-demo-run="onOpenDemoWizardByRunId"
       @inspect-run="inspectRun"
       @load-trades-page="onLoadTradesPage"
       @toggle-favorite="onToggleFavorite"
@@ -196,6 +204,7 @@ import { useMt5Bridge } from '~/features/mt5-connection'
 import type {
   BacktestRunDetail,
   BacktestRunSummary,
+  CreateBacktestBatchInput,
   CreateBacktestRunInput,
   ExecutionGuards,
   PromoteLiveInput,
@@ -217,6 +226,8 @@ const {
   candleSymbols,
   runs,
   selectedRun,
+  batches,
+  selectedBatch,
   selectedRunTrades,
   selectedRunTradesPagination,
   loadingRunTrades,
@@ -264,6 +275,9 @@ const {
   syncCandlesFromMt5,
   runBacktest,
   inspectRun,
+  runMultiMarketBacktest,
+  inspectBatch,
+  toggleBatchFavorite,
   loadRunTradesPage,
   toggleRunFavorite,
   loadTradeContext,
@@ -350,8 +364,41 @@ onBeforeUnmount(() => {
   stopBacktestPolling()
 })
 
+const allBridgeSpecs = computed(() => Object.values(bridgeSymbolsByAccount.value).flat())
+
 const onRunBacktest = async (payload: CreateBacktestRunInput) => {
   await runBacktest(payload)
+}
+
+const onRunMultiMarket = async (payload: CreateBacktestBatchInput) => {
+  await runMultiMarketBacktest(payload)
+}
+
+const onToggleBatchFavorite = async (payload: { batchId: string; isFavorite: boolean }) => {
+  await toggleBatchFavorite(payload.batchId, payload.isFavorite)
+}
+
+const onSyncMissingMarkets = async (payload: {
+  symbols: string[]
+  timeframe: string
+  startDate: string
+  endDate: string
+}) => {
+  for (const sym of payload.symbols) {
+    await syncCandlesFromMt5({
+      symbol: sym,
+      timeframe: payload.timeframe,
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+    })
+  }
+}
+
+const onOpenDemoWizardByRunId = async (runId: string) => {
+  await inspectRun(runId)
+  if (selectedRun.value && selectedRun.value.id === runId) {
+    await onOpenDemoWizard(selectedRun.value)
+  }
 }
 
 const onLoadTradesPage = async (payload: { runId: string; page: number; pageSize: number }) => {

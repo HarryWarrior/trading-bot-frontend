@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-6 p-6 md:p-8 max-w-7xl mx-auto">
-    <header class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-zinc-200 dark:border-zinc-800">
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">{{ t('analytics.title') }}</h1>
-        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{{ t('analytics.subtitle') }}</p>
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-zinc-200/70 dark:border-white/[0.08]">
+      <div class="space-y-1">
+        <h1 class="text-page-title text-zinc-950 dark:text-zinc-50">{{ t('analytics.title') }}</h1>
+        <p class="text-caption text-zinc-500 dark:text-zinc-400">{{ t('analytics.subtitle') }}</p>
       </div>
       <NuxtLink to="/upload">
         <AppButton variant="secondary" size="sm">{{ t('nav.upload') }}</AppButton>

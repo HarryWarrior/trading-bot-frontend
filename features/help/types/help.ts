@@ -55,6 +55,7 @@ export type HelpTopicId =
   | 'parity_drift'
   | 'live_risk_disclaimer'
   | 'no_auto_resume'
+  | 'multi_market_backtest'
   | 'ingest_token'
   | 'allow_webrequest'
   | 'ea_heartbeat'

@@ -1,12 +1,13 @@
 <template>
   <div
     :class="[
-      'animate-pulse bg-gray-700/50 rounded',
+      't-skeleton rounded-lg border border-zinc-200/40 dark:border-white/[0.05]',
       heightClass,
       widthClass,
       customClass
     ]"
-  ></div>
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">

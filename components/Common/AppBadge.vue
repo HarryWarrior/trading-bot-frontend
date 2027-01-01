@@ -1,7 +1,7 @@
 <template>
   <span
     :class="[
-      'inline-flex items-center gap-1.5 font-medium rounded-full border transition-colors',
+      'inline-flex items-center gap-1.5 font-medium rounded-full border backdrop-blur-sm transition-colors duration-150',
       variantClasses,
       sizeClasses,
       customClass
@@ -42,18 +42,18 @@ const props = withDefaults(defineProps<{
 const variantClasses = computed(() => {
   switch (props.variant) {
     case 'success':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40'
+      return 'bg-emerald-50/90 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-500/25'
     case 'danger':
-      return 'bg-red-50 text-red-700 border-red-200/60 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/40'
+      return 'bg-red-50/90 text-red-700 border-red-200/70 dark:bg-red-950/50 dark:text-red-300 dark:border-red-500/25'
     case 'warning':
-      return 'bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40'
+      return 'bg-amber-50/90 text-amber-700 border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-500/25'
     case 'info':
-      return 'bg-sky-50 text-sky-700 border-sky-200/60 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40'
+      return 'bg-sky-50/90 text-sky-700 border-sky-200/70 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-500/25'
     case 'primary':
-      return 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+      return 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
     case 'neutral':
     default:
-      return 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700'
+      return 'bg-zinc-100/85 text-zinc-700 border-zinc-200/80 dark:bg-white/[0.06] dark:text-zinc-300 dark:border-white/[0.1]'
   }
 })
 
@@ -63,7 +63,7 @@ const dotClass = computed(() => {
     case 'danger': return 'bg-red-500'
     case 'warning': return 'bg-amber-500'
     case 'info': return 'bg-sky-500'
-    case 'primary': return 'bg-white dark:bg-zinc-900'
+    case 'primary': return 'bg-white dark:bg-zinc-950'
     case 'neutral':
     default: return 'bg-zinc-400'
   }
@@ -72,9 +72,9 @@ const dotClass = computed(() => {
 const sizeClasses = computed(() => {
   switch (props.size) {
     case 'xs': return 'px-2 py-0.5 text-[10px]'
-    case 'md': return 'px-3 py-1 text-xs'
+    case 'md': return 'px-3 py-1 text-caption'
     case 'sm':
-    default: return 'px-2.5 py-0.5 text-xs'
+    default: return 'px-2.5 py-0.5 text-caption'
   }
 })
 </script>

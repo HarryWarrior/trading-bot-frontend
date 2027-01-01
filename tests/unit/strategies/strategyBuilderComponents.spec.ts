@@ -7,6 +7,9 @@ import * as Lucide from 'lucide-vue-next'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { transformSync } from 'esbuild'
 import { strategiesMessages } from '~/features/strategies/composables/messages'
+import { isHelpTopicId } from '~/features/help/data/glossary'
+import * as strategyViewModule from '~/features/strategies/composables/strategyView'
+import * as builderAstModule from '~/features/strategies/composables/builderAst'
 import { createDefaultExecutionGuards, createDefaultRiskConfig } from '~/features/strategies/composables/strategyView'
 import * as strategyTypes from '~/features/strategies/types'
 import type {
@@ -75,7 +78,6 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
       }
     }
     if (dep === '~/features/help') {
-      const { isHelpTopicId } = require(join(root, 'features', 'help', 'data', 'glossary.ts'))
       return {
         isHelpTopicId,
         useContextualHelp: () => ({
@@ -85,10 +87,10 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
       }
     }
     if (dep === '../composables/strategyView') {
-      return require(join(root, 'features', 'strategies', 'composables', 'strategyView.ts'))
+      return strategyViewModule
     }
     if (dep === '../composables/builderAst') {
-      return require(join(root, 'features', 'strategies', 'composables', 'builderAst.ts'))
+      return builderAstModule
     }
     if (dep === '../types') {
       return strategyTypes
@@ -102,6 +104,9 @@ function compileSfc(source: string, id: string, extraComponents: Record<string, 
     if (dep === './StrategyConditionRow.vue') return extraComponents.StrategyConditionRow ?? StrategyConditionRow
     if (dep === './StrategyRuleGroupEditor.vue') return extraComponents.StrategyRuleGroupEditor ?? StrategyRuleGroupEditor
     if (dep === './StrategyPresetSelector.vue') return { template: '<div />' }
+    if (dep === './StrategyChartVisual.vue') {
+      return { props: ['archetype', 'variant', 'outcome'], template: '<div data-testid="strategy-chart-visual" />' }
+    }
     if (dep === './StrategyPipelineStepper.vue') return { template: '<div data-testid="strategy-pipeline-stepper" />' }
     if (dep === './DeploymentPositionsTable.vue') return { template: '<div />' }
     if (dep === './DeploymentParityCard.vue') return { template: '<div />' }

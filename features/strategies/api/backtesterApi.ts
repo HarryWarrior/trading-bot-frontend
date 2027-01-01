@@ -1,18 +1,26 @@
 import { useApiClient } from '~/composables/useApiClient'
 import type {
+  AssetClass,
+  BacktestBatchAggregate,
+  BacktestBatchDetail,
+  BacktestBatchSummary,
   BacktestEquityPoint,
   BacktestRunDetail,
   BacktestRunSummary,
   BacktestTrade,
+  BatchStatus,
+  BatchSymbolItem,
   BenchmarkSuite,
   BootstrapCI,
   CandleSymbolInfo,
   CandleSyncJob,
   CostSensitivityPoint,
   CostSensitivityReport,
+  CreateBacktestBatchInput,
   CreateBacktestRunInput,
   DataIntegrityReport,
   MissingFillPolicy,
+  NormalizedEquitySeries,
   PageResult,
   PeriodMetrics,
   PeriodStabilityReport,
@@ -20,6 +28,7 @@ import type {
   RiskMetrics,
   RunBenchmarks,
   RunCostSensitivity,
+  SpecSource,
   SymbolSpecOverride,
   TradeChartContext,
   ValidationConfig,
@@ -415,17 +424,17 @@ export const toSymbolSpecOverride = (dto: SymbolSpecOverrideDto): SymbolSpecOver
   rolloverHourUtc: dto.rollover_hour_utc ?? 21,
 })
 
-const toSymbolSpecOverrideDto = (s: SymbolSpecOverride): SymbolSpecOverrideDto => ({
-  pip_size: s.pipSize,
-  tick_size: s.tickSize,
-  lot_step: s.lotStep,
-  min_lot: s.minLot,
-  max_lot: s.maxLot,
-  contract_size: s.contractSize,
-  swap_long_per_lot_night: s.swapLongPerLotNight,
-  swap_short_per_lot_night: s.swapShortPerLotNight,
-  triple_swap_weekday: s.tripleSwapWeekday,
-  rollover_hour_utc: s.rolloverHourUtc,
+const toSymbolSpecOverrideDto = (s: Partial<SymbolSpecOverride>): SymbolSpecOverrideDto => ({
+  pip_size: s.pipSize ?? null,
+  tick_size: s.tickSize ?? null,
+  lot_step: s.lotStep ?? null,
+  min_lot: s.minLot ?? null,
+  max_lot: s.maxLot ?? null,
+  contract_size: s.contractSize ?? null,
+  swap_long_per_lot_night: s.swapLongPerLotNight ?? null,
+  swap_short_per_lot_night: s.swapShortPerLotNight ?? null,
+  triple_swap_weekday: s.tripleSwapWeekday ?? 2,
+  rollover_hour_utc: s.rolloverHourUtc ?? 21,
 })
 
 export const toDataIntegrityReport = (dto: DataIntegrityReportDto): DataIntegrityReport => ({
@@ -836,4 +845,210 @@ export const backtesterApi = {
     )
     return toTradeChartContext(data)
   },
+
+  async createBatch(payload: CreateBacktestBatchInput): Promise<BacktestBatchDetail> {
+    const startDate = formatRunDate(payload.startDate, 'start')
+    const endDate = formatRunDate(payload.endDate, 'end')
+    const body: Record<string, unknown> = {
+      strategy_id: payload.strategyId,
+      strategy_version_id: payload.strategyVersionId ?? null,
+      symbols: payload.symbols,
+      timeframe: payload.timeframe,
+      initial_balance: payload.initialBalance,
+      spread_points: payload.spreadPoints ?? 12,
+      commission_per_lot: payload.commissionPerLot ?? 7,
+      slippage_points: payload.slippagePoints ?? 2,
+    }
+    if (startDate) body.start_date = startDate
+    if (endDate) body.end_date = endDate
+    if (payload.runSync !== undefined) body.run_sync = payload.runSync
+    if (payload.paramsOverride) body.params_override = payload.paramsOverride
+    if (payload.riskConfig) body.risk_config = toRiskConfigDto(payload.riskConfig)
+    if (payload.executionGuards) body.execution_guards = toExecutionGuardsDto(payload.executionGuards)
+    if (payload.validationConfig) body.validation_config = toValidationConfigDto(payload.validationConfig)
+    if (payload.perSymbolSpecs && Object.keys(payload.perSymbolSpecs).length > 0) {
+      const specsDto: Record<string, SymbolSpecOverrideDto> = {}
+      for (const [sym, spec] of Object.entries(payload.perSymbolSpecs)) {
+        specsDto[sym] = toSymbolSpecOverrideDto(spec)
+      }
+      body.per_symbol_specs = specsDto
+    }
+    const data = await useApiClient().post<{ batch: BacktestBatchDetailDto }>(`${base}/batches`, body)
+    return toBacktestBatchDetail(data.batch)
+  },
+
+  async listBatches(
+    page = 1,
+    pageSize = 20,
+    strategyId?: string | null,
+    favoritesOnly = false,
+  ): Promise<PageResult<BacktestBatchSummary>> {
+    const query: Record<string, unknown> = { page, page_size: pageSize }
+    if (strategyId) query.strategy_id = strategyId
+    if (favoritesOnly) query.favorites_only = true
+    const data = await useApiClient().get<{ items: BacktestBatchSummaryDto[]; pagination: PaginationDto }>(
+      `${base}/batches`,
+      query,
+    )
+    return { items: data.items.map(toBacktestBatchSummary), pagination: toPageMeta(data.pagination) }
+  },
+
+  async getBatch(batchId: string): Promise<BacktestBatchDetail> {
+    const data = await useApiClient().get<{ batch: BacktestBatchDetailDto }>(`${base}/batches/${enc(batchId)}`)
+    return toBacktestBatchDetail(data.batch)
+  },
+
+  async setBatchFavorite(batchId: string, isFavorite: boolean): Promise<BacktestBatchDetail> {
+    const data = await useApiClient().patch<{ batch: BacktestBatchDetailDto }>(
+      `${base}/batches/${enc(batchId)}/favorite`,
+      { is_favorite: isFavorite },
+    )
+    return toBacktestBatchDetail(data.batch)
+  },
 }
+
+interface BatchSymbolItemDto {
+  symbol: string
+  run_id: string
+  asset_class: string
+  spec_source: string
+  status: string
+  error_message: string | null
+  net_profit: number | null
+  return_pct: number | null
+  profit_factor: number | null
+  sharpe_ratio: number | null
+  max_drawdown_pct: number | null
+  win_rate_pct: number | null
+  expectancy_r: number | null
+  total_trades: number
+  passed: boolean
+}
+
+interface NormalizedPointDto {
+  time: string
+  return_pct: number
+}
+
+interface NormalizedEquitySeriesDto {
+  symbol: string
+  points: NormalizedPointDto[]
+}
+
+interface BacktestBatchAggregateDto {
+  total_symbols: number
+  completed_symbols: number
+  failed_symbols: number
+  passed_symbols: number
+  pass_rate_pct: number
+  median_profit_factor: number | null
+  mean_expectancy_r: number | null
+  mean_return_pct: number | null
+  worst_max_drawdown_pct: number | null
+  best_symbol: string | null
+  worst_symbol: string | null
+  symbol_curves: NormalizedEquitySeriesDto[]
+  composite_curve: NormalizedPointDto[]
+}
+
+interface BacktestBatchSummaryDto {
+  id: string
+  strategy_id: string
+  strategy_version_id: string
+  strategy_name: string
+  timeframe: string
+  symbols: string[]
+  initial_balance: number
+  status: string
+  total_symbols: number
+  completed_symbols: number
+  failed_symbols: number
+  passed_symbols: number
+  pass_rate_pct: number
+  mean_return_pct: number | null
+  median_profit_factor: number | null
+  best_symbol: string | null
+  is_favorite: boolean
+  created_at: string
+  started_at: string | null
+  completed_at: string | null
+  start_date: string | null
+  end_date: string | null
+}
+
+interface BacktestBatchDetailDto extends BacktestBatchSummaryDto {
+  items: BatchSymbolItemDto[]
+  aggregate: BacktestBatchAggregateDto | null
+  error_message: string | null
+}
+
+const toBatchSymbolItem = (d: BatchSymbolItemDto): BatchSymbolItem => ({
+  symbol: d.symbol,
+  runId: d.run_id,
+  assetClass: (d.asset_class || 'forex') as AssetClass,
+  specSource: (d.spec_source === 'override' ? 'override' : 'default') as SpecSource,
+  status: d.status,
+  errorMessage: d.error_message ?? null,
+  netProfit: d.net_profit ?? null,
+  returnPct: d.return_pct ?? null,
+  profitFactor: d.profit_factor ?? null,
+  sharpeRatio: d.sharpe_ratio ?? null,
+  maxDrawdownPct: d.max_drawdown_pct ?? null,
+  winRatePct: d.win_rate_pct ?? null,
+  expectancyR: d.expectancy_r ?? null,
+  totalTrades: d.total_trades ?? 0,
+  passed: Boolean(d.passed),
+})
+
+const toBatchAggregate = (d: BacktestBatchAggregateDto): BacktestBatchAggregate => ({
+  totalSymbols: d.total_symbols,
+  completedSymbols: d.completed_symbols,
+  failedSymbols: d.failed_symbols,
+  passedSymbols: d.passed_symbols,
+  passRatePct: d.pass_rate_pct,
+  medianProfitFactor: d.median_profit_factor ?? null,
+  meanExpectancyR: d.mean_expectancy_r ?? null,
+  meanReturnPct: d.mean_return_pct ?? null,
+  worstMaxDrawdownPct: d.worst_max_drawdown_pct ?? null,
+  bestSymbol: d.best_symbol ?? null,
+  worstSymbol: d.worst_symbol ?? null,
+  symbolCurves: (d.symbol_curves ?? []).map(
+    (s): NormalizedEquitySeries => ({
+      symbol: s.symbol,
+      points: (s.points ?? []).map((p) => ({ time: p.time, returnPct: p.return_pct })),
+    }),
+  ),
+  compositeCurve: (d.composite_curve ?? []).map((p) => ({ time: p.time, returnPct: p.return_pct })),
+})
+
+const toBacktestBatchSummary = (d: BacktestBatchSummaryDto): BacktestBatchSummary => ({
+  id: d.id,
+  strategyId: d.strategy_id,
+  strategyVersionId: d.strategy_version_id,
+  strategyName: d.strategy_name ?? '',
+  timeframe: d.timeframe,
+  symbols: d.symbols ?? [],
+  initialBalance: d.initial_balance,
+  status: d.status as BatchStatus,
+  totalSymbols: d.total_symbols,
+  completedSymbols: d.completed_symbols,
+  failedSymbols: d.failed_symbols,
+  passedSymbols: d.passed_symbols,
+  passRatePct: d.pass_rate_pct,
+  meanReturnPct: d.mean_return_pct ?? null,
+  medianProfitFactor: d.median_profit_factor ?? null,
+  bestSymbol: d.best_symbol ?? null,
+  isFavorite: Boolean(d.is_favorite),
+  createdAt: d.created_at,
+  startedAt: d.started_at ?? null,
+  completedAt: d.completed_at ?? null,
+  startDate: d.start_date ?? null,
+  endDate: d.end_date ?? null,
+})
+
+const toBacktestBatchDetail = (d: BacktestBatchDetailDto): BacktestBatchDetail => ({
+  ...toBacktestBatchSummary(d),
+  items: (d.items ?? []).map(toBatchSymbolItem),
+  aggregate: d.aggregate ? toBatchAggregate(d.aggregate) : null,
+  errorMessage: d.error_message ?? null,
+})

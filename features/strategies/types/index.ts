@@ -280,6 +280,104 @@ export interface BacktestRunDetail extends BacktestRunSummary {
   oosMetrics: RiskMetrics | null
 }
 
+export type BatchStatus = 'pending' | 'running' | 'completed' | 'partial_failed' | 'failed'
+export type AssetClass = 'forex' | 'forex_jpy' | 'metals' | 'indices' | 'energy' | 'crypto'
+export type SpecSource = 'override' | 'default'
+
+export interface CreateBacktestBatchInput {
+  strategyId: string
+  strategyVersionId?: string | null
+  symbols: string[]
+  timeframe: string
+  initialBalance: number
+  spreadPoints?: number
+  commissionPerLot?: number
+  slippagePoints?: number
+  startDate?: string | null
+  endDate?: string | null
+  runSync?: boolean
+  riskConfig?: RiskConfig | null
+  executionGuards?: ExecutionGuards | null
+  validationConfig?: ValidationConfig | null
+  perSymbolSpecs?: Record<string, Partial<SymbolSpecOverride>> | null
+  paramsOverride?: Record<string, number> | null
+}
+
+export interface BatchSymbolItem {
+  symbol: string
+  runId: string
+  assetClass: AssetClass
+  specSource: SpecSource
+  status: string
+  errorMessage: string | null
+  netProfit: number | null
+  returnPct: number | null
+  profitFactor: number | null
+  sharpeRatio: number | null
+  maxDrawdownPct: number | null
+  winRatePct: number | null
+  expectancyR: number | null
+  totalTrades: number
+  passed: boolean
+}
+
+export interface NormalizedReturnPoint {
+  time: string
+  returnPct: number
+}
+
+export interface NormalizedEquitySeries {
+  symbol: string
+  points: NormalizedReturnPoint[]
+}
+
+export interface BacktestBatchAggregate {
+  totalSymbols: number
+  completedSymbols: number
+  failedSymbols: number
+  passedSymbols: number
+  passRatePct: number
+  medianProfitFactor: number | null
+  meanExpectancyR: number | null
+  meanReturnPct: number | null
+  worstMaxDrawdownPct: number | null
+  bestSymbol: string | null
+  worstSymbol: string | null
+  symbolCurves: NormalizedEquitySeries[]
+  compositeCurve: NormalizedReturnPoint[]
+}
+
+export interface BacktestBatchSummary {
+  id: string
+  strategyId: string
+  strategyVersionId: string
+  strategyName: string
+  timeframe: string
+  symbols: string[]
+  initialBalance: number
+  status: BatchStatus
+  totalSymbols: number
+  completedSymbols: number
+  failedSymbols: number
+  passedSymbols: number
+  passRatePct: number
+  meanReturnPct: number | null
+  medianProfitFactor: number | null
+  bestSymbol: string | null
+  isFavorite: boolean
+  createdAt: string
+  startedAt: string | null
+  completedAt: string | null
+  startDate: string | null
+  endDate: string | null
+}
+
+export interface BacktestBatchDetail extends BacktestBatchSummary {
+  items: BatchSymbolItem[]
+  aggregate: BacktestBatchAggregate | null
+  errorMessage: string | null
+}
+
 export interface BenchmarkEquityPoint {
   time: string
   equity: number

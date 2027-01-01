@@ -1,10 +1,10 @@
 <template>
   <div class="space-y-6">
-    <div data-help-id="strategies-catalog" class="dub-card p-5 space-y-4">
+    <div data-help-id="strategies-catalog" class="dub-card p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="flex items-center gap-1.5">
-            <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+            <h2 class="text-section-title text-zinc-950 dark:text-zinc-50">
               {{ t('strategies.catalog.title') }}
             </h2>
             <AppHelpTooltip v-bind="getTooltipProps('quantifiability_score')" @learn-more="openGlossary" />
@@ -55,10 +55,10 @@
       </form>
     </div>
 
-    <div class="dub-card p-5 space-y-4">
+    <div class="dub-card p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <h3 class="text-card-title text-zinc-950 dark:text-zinc-50">
             {{ t('strategies.catalog.user_strategies_title') }}
           </h3>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -133,26 +133,32 @@
         :title="t('strategies.catalog.empty_filtered_title')"
         :description="t('strategies.catalog.empty_filtered_desc')"
       />
-      <div v-else class="divide-y divide-zinc-100 dark:divide-zinc-800">
+      <div v-else class="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
         <div
           v-for="s in filteredStrategies"
           :key="s.id"
           :data-testid="`strategy-row-${s.id}`"
-          class="py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+          class="py-4 flex flex-wrap items-center justify-between gap-4 cursor-pointer rounded-xl px-2 -mx-2 hover:bg-zinc-100/50 dark:hover:bg-white/[0.03] transition-colors duration-150"
           @click="$emit('select-strategy', s.id)"
         >
-          <div class="flex items-start gap-2.5 min-w-0">
+          <div class="flex items-start gap-3 min-w-0">
             <button
               type="button"
               :data-testid="`toggle-strategy-favorite-${s.id}`"
               :aria-pressed="Boolean(s.isFavorite)"
               :aria-label="s.isFavorite ? t('strategies.catalog.unfavorite') : t('strategies.catalog.favorite')"
-              class="mt-0.5 text-base leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded"
+              class="mt-1 text-base leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded"
               :class="s.isFavorite ? 'text-amber-500 hover:text-amber-600' : 'text-zinc-400 hover:text-amber-500'"
               @click.stop="$emit('toggle-strategy-favorite', { strategyId: s.id, isFavorite: !s.isFavorite })"
             >
               {{ s.isFavorite ? '★' : '☆' }}
             </button>
+            <StrategyChartVisual
+              variant="compact"
+              class="hidden sm:block mt-0.5"
+              :archetype="resolveStrategyArchetype(s)"
+              :outcome="resolveStrategyOutcome(s.id)"
+            />
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ s.name }}</p>
@@ -290,6 +296,7 @@ import { useContextualHelp } from '~/features/help'
 import type { BacktestRunSummary, Deployment, StrategyTemplate, UserStrategy } from '../types'
 import StrategyPresetSelector from './StrategyPresetSelector.vue'
 import StrategyPipelineStepper from './StrategyPipelineStepper.vue'
+import StrategyChartVisual, { type ChartArchetype, type ChartOutcome } from './StrategyChartVisual.vue'
 
 const props = withDefaults(defineProps<{
   catalog: StrategyTemplate[]
@@ -346,6 +353,24 @@ const onToggleLock = (s: UserStrategy) => {
     isLocked: nextLocked,
     reason: nextLocked ? t('strategies.catalog.lock_default_reason') : null,
   })
+}
+
+const resolveStrategyArchetype = (s: UserStrategy): ChartArchetype => {
+  if (s.kind === 'custom_dsl') return 'custom_dsl'
+  const key = (s.templateKey || '').toLowerCase()
+  if (key.includes('rsi') || key.includes('mean')) return 'mean_reversion'
+  if (key.includes('breakout') || key.includes('london')) return 'breakout'
+  return 'trend'
+}
+
+const resolveStrategyOutcome = (strategyId: string): ChartOutcome => {
+  const latest = props.runs.find((r) => r.strategyId === strategyId && r.status === 'completed')
+  if (!latest) return 'neutral'
+  const netProfit = latest.metrics?.netProfit
+  if (typeof netProfit !== 'number') return 'neutral'
+  if (netProfit > 0) return 'positive'
+  if (netProfit < 0) return 'negative'
+  return 'neutral'
 }
 
 const openImportModal = () => {

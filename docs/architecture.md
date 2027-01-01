@@ -37,7 +37,8 @@ See [features-catalog.md](features-catalog.md).
 
 | Component | Use |
 |---|---|
-| `AppButton` | Variants primary/secondary/danger/success/warning/subtle, sizes, loading |
+| `AppAmbientBackground` | Full-screen institutional trading-charts backdrop + GPU ambient lighting (`landing`, `auth`, `workspace`) |
+| `AppButton` | Variants primary/secondary/danger/success/warning/subtle, sizes, loading (`transitions.dev` `t-press`) |
 | `AppInput` | Label, hint, error; eye toggle for passwords |
 | `AppBadge` | Status pill (success/danger/warning/info/primary/neutral) |
 | `AppMetricCard` | KPI card with tooltip, delta badge and optional `valueClass` for sign colouring |

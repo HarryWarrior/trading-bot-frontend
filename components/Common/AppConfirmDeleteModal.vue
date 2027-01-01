@@ -5,14 +5,12 @@
     @close="handleCancel"
   >
     <template #header>
-      <div class="flex items-center gap-3 text-red-600 dark:text-red-500">
-        <div class="w-8 h-8 rounded-full bg-red-100 dark:bg-red-950/50 flex items-center justify-center shrink-0">
-          <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
+      <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
+        <div class="w-8 h-8 rounded-lg bg-red-100/90 dark:bg-red-950/60 border border-red-200/70 dark:border-red-800/40 flex items-center justify-center shrink-0">
+          <AlertTriangle class="w-4 h-4" aria-hidden="true" />
         </div>
         <div>
-          <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+          <h3 class="text-section-title text-zinc-900 dark:text-zinc-50">
             {{ title }}
           </h3>
         </div>
@@ -20,13 +18,13 @@
     </template>
 
     <div class="space-y-4">
-      <p class="text-sm text-zinc-600 dark:text-zinc-400">
+      <p class="text-body text-zinc-600 dark:text-zinc-400">
         {{ message || 'This action cannot be undone. This will permanently remove the selected item and all associated data.' }}
       </p>
 
-      <div v-if="confirmText" class="space-y-1.5 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-700/60">
-        <label class="text-xs font-medium text-zinc-700 dark:text-zinc-300 block">
-          To confirm, type <span class="font-mono font-bold text-zinc-900 dark:text-zinc-100">{{ confirmText }}</span>:
+      <div v-if="confirmText" class="space-y-2 p-4 rounded-xl bg-zinc-50/70 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-white/[0.08]">
+        <label class="text-caption font-medium text-zinc-700 dark:text-zinc-300 block">
+          To confirm, type <span class="tabular-nums-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ confirmText }}</span>:
         </label>
         <AppInput
           v-model="inputConfirmation"
@@ -52,7 +50,7 @@
         @click="handleConfirm"
       >
         <template #startIcon>
-          <span>🗑️</span>
+          <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
         </template>
         Confirm Delete
       </AppButton>
@@ -62,6 +60,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { AlertTriangle, Trash2 } from 'lucide-vue-next'
 import AppModal from './AppModal.vue'
 import AppButton from './AppButton.vue'
 import AppInput from './AppInput.vue'
